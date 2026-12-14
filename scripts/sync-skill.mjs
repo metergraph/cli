@@ -80,6 +80,22 @@ function packManifest(repository, commit, skills) {
   return Buffer.from(`${JSON.stringify({ manifest_version: 1, repository, commit, skills: entries }, null, 2)}\n`);
 }
 
+// Keep each offline skill under one receipt, including its Markdown guides.
+// The local sync and release check resolve the same paths at the same commit.
+async function standaloneSkill(name, readSource) {
+  const text = (await readSource("SKILL.md")).toString("utf8");
+  const guides = new Set();
+  const body = text.replace(/\[([^\]]+)\]\((references\/[a-z0-9-]+\.md)\)/g, (_, label, file) => {
+    guides.add(file);
+    return label + " (included below)";
+  });
+  const parts = [body];
+  for (const file of guides) parts.push((await readSource(file)).toString("utf8"));
+  const result = parts.join("\n");
+  if (/\]\((?:\.\/)?references\//.test(result)) fail("Unsupported reference in " + name);
+  return Buffer.from(result);
+}
+
 function checkPack(source, skills) {
   const problems = [];
   const expected = packManifest(source.repository, source.commit, skills);
@@ -120,10 +136,13 @@ if (args[0] === "--check" || args[0] === "--check-release") {
   const listed = JSON.parse(read(PACK_MANIFEST)).skills.map(({ name }) => name);
   const pack = [];
   for (const name of listed) {
-    const packUrl = `https://raw.githubusercontent.com/${source.repository}/${source.commit}/skills/${name}/SKILL.md`;
-    const packResponse = await fetch(packUrl, { redirect: "error" });
-    if (!packResponse.ok) fail(`Could not download ${packUrl}: HTTP ${packResponse.status}`);
-    pack.push({ name, content: Buffer.from(await packResponse.arrayBuffer()) });
+    const content = await standaloneSkill(name, async (file) => {
+      const url = `https://raw.githubusercontent.com/${source.repository}/${source.commit}/skills/${name}/${file}`;
+      const response = await fetch(url, { redirect: "error" });
+      if (!response.ok) fail(`Could not download ${url}: HTTP ${response.status}`);
+      return Buffer.from(await response.arrayBuffer());
+    });
+    pack.push({ name, content });
   }
   problems.push(...checkPack(source, pack));
   if (problems.length) fail(`Bundled skill drifted from ${source.repository}@${source.commit}:\n- ${problems.join("\n- ")}\nRun scripts/sync-skill.mjs --from <skills checkout>.`);
@@ -161,11 +180,15 @@ if (args[0] === "--check" || args[0] === "--check-release") {
   }
   const next = { ...source, commit };
   const core = source.path.split("/")[1];
-  const pack = git("ls-tree", "--name-only", `${commit}:skills`)
+  const names = git("ls-tree", "--name-only", `${commit}:skills`)
     .toString()
     .split("\n")
-    .filter((name) => name && name !== core)
-    .map((name) => ({ name, content: git("show", `${commit}:skills/${name}/SKILL.md`) }));
+    .filter((name) => name && name !== core);
+  const pack = [];
+  for (const name of names) {
+    const content = await standaloneSkill(name, (file) => git("show", `${commit}:skills/${name}/${file}`));
+    pack.push({ name, content });
+  }
   rmSync(new URL(`${PACK_DIR}/`, root), { recursive: true, force: true });
   for (const { name, content: skill } of pack) {
     mkdirSync(new URL(`${PACK_DIR}/${name}/`, root), { recursive: true });

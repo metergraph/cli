@@ -1,9 +1,15 @@
 # Changelog
 
 `metergraph-cli` is published on npm. Preview versions use the `next` dist-tag;
-`latest` stays on the last stable version, currently `0.2.6`.
+`latest` tracks stable releases.
 
-## 0.2.7 (prepared; not yet published)
+## 0.2.8
+
+- Include the Langfuse onboarding guide in the offline skill. Updates verify the
+  guide and its parent skill together, including for existing installations.
+- Clarify how to hand off an evaluation draft for authorized saving and assignment.
+
+## 0.2.7
 
 - Bundles the skills from metergraph/skills c513ce2, and the same setup skill in the
   Python `metergraph-skills` package (0.1.6).

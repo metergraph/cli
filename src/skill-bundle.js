@@ -55,7 +55,7 @@ export function loadBundledSkill() {
 // The workflow skills that "skills install" writes, vendored from the public
 // skills repository at one commit. The manifest's own hash is pinned here, and
 // the manifest pins each skill's hash, so changing any file alone is detected.
-const PINNED_PACK_SHA256 = "2c39edae74bf79d177574d98e72bdc9f353b4e0e4952f956c18819f748693969";
+const PINNED_PACK_SHA256 = "c09d8306eae951dc8ec41275945cade628c871e8968140e85c93db652919092f";
 
 const PACK_DIR = new URL("../assets/skills/", import.meta.url);
 const PACK_KEYS = ["commit", "manifest_version", "repository", "skills"];

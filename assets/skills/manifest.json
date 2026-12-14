@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "repository": "metergraph/skills",
-  "commit": "c513ce2d771edb90cfdb0126de13298db34afcef",
+  "commit": "e17b1bd8e021696eaa967529b982eb0371dc00c8",
   "skills": [
     {
       "name": "metergraph-analyze",
@@ -17,9 +17,9 @@
     },
     {
       "name": "metergraph-evals",
-      "sha256": "4a8ccc2fdf7ae6dbd96d52d4595bbd41613296daa1d52cbeb04734f159a07512",
-      "size": 10232,
-      "revision": "sha256-4a8ccc2fdf7a"
+      "sha256": "c42ebeb9ec581cbf85eaeba54ede29792e3510578f25fef0bb23fa02e0dccf36",
+      "size": 10095,
+      "revision": "sha256-c42ebeb9ec58"
     },
     {
       "name": "metergraph-investigate",
@@ -41,15 +41,15 @@
     },
     {
       "name": "metergraph-model-swap",
-      "sha256": "d4166ece3a0d2b31bf8c6f623315e1b37000987dced71a86cb3d2a9ebabf6ef8",
-      "size": 12572,
-      "revision": "sha256-d4166ece3a0d"
+      "sha256": "a509e1ac71d2d6656217211b4ad0be68993363518222abf90fb1ad35b214ae04",
+      "size": 12603,
+      "revision": "sha256-a509e1ac71d2"
     },
     {
       "name": "metergraph-onboarding",
-      "sha256": "25bd0af6a132bd2f8bc9cb9d687767c087e860bd40c6c3dbd747eb4dfddcd7d8",
-      "size": 13879,
-      "revision": "sha256-25bd0af6a132"
+      "sha256": "ecdfeb4f638b31a4ff03b0adfcb71eaab0a70196c8458542e7d4e86cf767c4d0",
+      "size": 24250,
+      "revision": "sha256-ecdfeb4f638b"
     },
     {
       "name": "metergraph-price-check",

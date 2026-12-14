@@ -20,7 +20,7 @@ choose workload → choose traces and models → define or refine eval
 | --- | --- | --- |
 | 1. Choose workload | `metergraph-workloads` | One classified workload, with its `selection_reference` and why it was picked |
 | 2. Choose traces and models | `metergraph-candidates` | A run plan: environment, window, candidate models, route settings that must change |
-| 3. Define or refine the eval | `metergraph-evals` | A saved eval revision bound to the workload, or a written rubric the person enters in the app |
+| 3. Define or refine the eval | `metergraph-evals` | A saved eval revision bound to the workload, or a complete draft for someone with evaluation-write access to save and assign |
 | 4. Run the analysis | `metergraph-analyze` | A run ID, polled to a final state |
 | 5. Summarize | `metergraph-report` | A short summary and the report link |
 | 6. Refine and rerun | `metergraph-iterate` | What changed and a new, separately approved run |

@@ -18,6 +18,7 @@ export const TRUSTED_SKILLS = {
     "43de69d168091492310fc2f8851710e861a0b5cd3975c30a5c23d205abfcdfc6"
   ],
   "metergraph-evals": [
+    "4a8ccc2fdf7ae6dbd96d52d4595bbd41613296daa1d52cbeb04734f159a07512",
     "b115c53c5ff4040ac35ff240aee6cb4b56465db0916d9f104f8ab433bfc77c60",
     "9baef426288455b2be2ea8af2774a19c344b5b83f8e9046916f24f8bf744f2de"
   ],
@@ -36,10 +37,12 @@ export const TRUSTED_SKILLS = {
     "3afd094368053023716c3c76893b51f6ae4b45e38211f69e2bbc5117c86d9a51"
   ],
   "metergraph-model-swap": [
+    "d4166ece3a0d2b31bf8c6f623315e1b37000987dced71a86cb3d2a9ebabf6ef8",
     "d77ee37f882ab1e50dc4a093e64a2c3661f4cd9bb59f184da6dccbd76fd51a18",
     "8fbf010d11b75bbe26fb13f776251038fab4688ccbfe58f3c582c469cf149433"
   ],
   "metergraph-onboarding": [
+    "25bd0af6a132bd2f8bc9cb9d687767c087e860bd40c6c3dbd747eb4dfddcd7d8",
     "409d105f3b042514fd347a1fffc5489a94c01d1bc8aac55800e8c9f13a66a2c1",
     "6e6f418933f37b34437035ab3171344d43f37dee3770815b19f97efb62e5f1d1",
     "8ee73ecfe42894c74b16fbc3675a234452f152f248f8f574be3f04dd6e509805"
