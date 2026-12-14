@@ -1,14 +1,14 @@
 ---
 name: metergraph-evals
-description: Define or refine the quality bar for a Metergraph workload before or after a model-swap analysis - draft deterministic checks and a graded rubric from good production traces and the person's codebase, test them with the evaluation preview, then save and bind them when the key allows it, or hand a ready-to-enter rubric to the app when it does not. Use for "what should count as a good answer", "write an eval", "tighten the checks", or stage 3 of the metergraph-model-swap workflow.
+description: Use when defining or refining the quality bar for a Metergraph workload before or after a model-swap analysis, including requests to write an eval, tighten checks, or decide what counts as a good answer.
 ---
 
 # Define or refine the eval
 
 Without a quality bar, an analysis can rank candidates but not say which ones
 are safe to switch to. The goal is a saved, versioned eval bound to the
-workload, or, when the key cannot write evals, a rubric the person can paste
-into the app in one go.
+workload, or, when the key cannot write evals, a complete draft for someone
+with evaluation-write access to save.
 
 ## Provider execution compatibility gate
 
@@ -95,7 +95,7 @@ role to read, plus Allow evaluation previews to preview and Allow evaluation
 writes to write. If they are not listed, say once which role or permission is
 missing (**Granting Debug and the permissions** in `metergraph-model-swap` says
 how each deployment grants them), keep going with the draft, and finish with
-the app handoff in step 5.
+the draft handoff in step 5.
 
 ## 2. Start from what exists
 
@@ -158,9 +158,11 @@ before retrying.
 
 ## 5. When writing is not available
 
-Give the person the eval in a form they can enter in one sitting: the checks,
-the rubric criteria and the pass rule, each in a fenced block. Tell them it
-goes in the app's **Evaluation library** and is assigned to this workload, and
-ask them to say when it is saved so you can read it back with
-`metergraph_list_evaluation_assignments`. Do not claim a draft in chat is
-saved, bound or tested.
+Give the person the checks, rubric criteria and pass rule as a complete draft.
+Saving needs an authorized connection with **Allow evaluation writes**, through
+`metergraph_save_evaluation_draft` over MCP or `metergraph tools call`, or an
+owner or member using the documented library save API. Name the missing
+permission and hand over the draft for one of those supported paths.
+
+After saving, read back the library revision and, if it was assigned, the
+assignment. Do not claim a draft in chat is saved, bound or tested.

@@ -94,6 +94,9 @@ test("installs every pack skill for each client with its own receipt", async () 
     const dir = project();
     const result = await install(dir, client);
     assert.equal(result.ok, true);
+    const onboarding = fs.readFileSync(path.join(dir, skillPath(client, "metergraph-onboarding")), "utf8");
+    assert.match(onboarding, /# Route: "I use Langfuse"/);
+    assert.doesNotMatch(onboarding, /references[/]langfuse[.]md/);
     assert.equal(result.command, "skills install");
     assert.deepEqual(result.data.source, { repository: MANIFEST.repository, commit: MANIFEST.commit });
     assert.equal(result.data.discovery, "pending");
