@@ -19,6 +19,8 @@
     "native/README.md",
     "native/bin/*",
     "assets/local/support.json",
+    "assets/training/*.py",
+    "assets/training/requirements.txt",
     "assets/skill/SKILL.md",
     "assets/skill/manifest.json",
     "assets/skills/manifest.json",

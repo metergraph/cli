@@ -656,6 +656,9 @@ export function helpData(topic, action = null) {
 export function helpText(topic, style = PLAIN, action = null, advanced = false) {
   if (Object.hasOwn(LOCAL, topic)) {
     const [summary, ...usage] = LOCAL[topic];
+    if (topic === "train" || topic === "export") return [summary, "", ...usage, "",
+      "Use eval create with --split all and review the boolean labels. Null labels are excluded.",
+      "LoRA requires the pinned local base and Python dependencies. No hosted jobs are started.", ""].join("\n");
     if (topic === "dataset") return [summary, "", ...usage, "",
       "Input: chat JSONL or Langfuse GENERATION exports. Preview before selecting rows.",
       "Use a new private directory. At least three independent input groups are required.", ""].join("\n");

@@ -119,6 +119,76 @@ a larger map. These are case-level results, not full-agent task metrics.
   Keep related data with consistent trace IDs. Semantic duplicates are not
   detected. Verification checks hashes and partition consistency, not authenticity.
 
+## Train and export a local decision model
+
+Start with a reviewed binary task such as predicting whether a support request
+is about billing. The only feature source is the last user message. Never put
+the target in that message. Use a private directory and data you have permission
+to train on. Weights can memorize information, so review exports before sharing.
+
+```sh
+metergraph eval create orders --split all --field billing --out labels.json
+# Replace the nulls with true or false after reviewing the cases. Keep unknowns null.
+metergraph train classifier --dataset orders --labels labels.json --python "$(command -v python3)" --dry-run
+metergraph train classifier --dataset orders --labels labels.json --python "$(command -v python3)" --approve --out run
+metergraph export run --out portable
+echo '["My invoice is wrong","I cannot sign in"]' | python3 -I -S portable/predict.py
+```
+
+Use Python 3.11+ on macOS or Linux. The classifier uses standard-library
+logistic regression with 2,048 hashed binary word features (ASCII words and
+numbers). The JSON file contains the parameters and feature definition.
+The standalone loader needs no packages. Output booleans follow input order.
+
+Use one boolean field across all splits, at least four training examples with
+both classes, and at least one reviewed validation and held-out case each.
+Nulls are excluded. Duplicate final messages are refused even if earlier
+turns differ. Keep related paraphrases in the same source trace. Split checks
+cannot detect semantic leakage. The training process gets labels for training
+only. It returns predictions for scoring against the other partitions. Compare
+against the majority training class, including ties as false. Discard the
+model if it does not help. Repeated tuning on held-out results invalidates them.
+
+### Optional CPU LoRA recipe
+
+This trains a supervised **binary decision adapter**, not an unrestricted
+response generator. The adapter learns to answer yes or no for the named
+field. It uses rank 8 on the last six layers' query and value projections
+for three epochs, seed 42. Inference compares the next-token logits of
+no and yes. The [base model](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct)
+is SmolLM2-135M-Instruct, Apache-2.0, pinned below. Model files are verified
+by digest and loaded offline without remote code. Keep the four files in a
+dedicated directory. The base weights are separate from the exported adapter.
+
+From a source checkout or installed package directory, prepare dependencies
+once. These downloads use the network. Training does not require a token or
+start paid compute.
+
+```sh
+python3.12 -m venv .training
+.training/bin/python -m pip install -r assets/training/requirements.txt
+mkdir base
+pin=12fd25f77366fa6b3b4b768ec3050bf629380bac
+for file in config.json tokenizer_config.json tokenizer.json model.safetensors; do
+  curl -fLsS "https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/$pin/$file" -o "base/$file" || exit 1
+done
+metergraph train lora --dataset orders --labels labels.json --base base --python "$PWD/.training/bin/python" --dry-run
+metergraph train lora --dataset orders --labels labels.json --base base --python "$PWD/.training/bin/python" --approve --out tuned
+metergraph export tuned --out adapter
+echo '["My invoice is wrong"]' | .training/bin/python -I adapter/predict.py base
+```
+
+Use the absolute path to a trusted Python interpreter. The dry run loads
+the base model for validation and checks the 256-token prompt limit. This
+small CPU recipe requires 4 GiB host RAM minimum, up to 200 training cases
+and 4,096 characters per message. Actual free memory and runtime vary.
+Use Ctrl-C to cancel. A worker timeout after 30 minutes stops the job. Retry
+from the original dataset into a new directory. No checkpoint resume.
+Exports include a manifest with SHA-256 hashes, aggregate metrics and a
+loader. Verify provenance before using a model. Checksums detect corruption,
+not malice. The exported adapter requires its pinned base and Python packages.
+Neither recipe deploys a model or changes routing.
+
 ### Check your own results
 
 Save a file such as `checks.json` with one or more expectations. Use the case

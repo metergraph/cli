@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { runCli, parseJsonLine } from "./helpers.js";
+
+const python = process.env.METERGRAPH_TEST_PYTHON || "/usr/bin/python3";
+const base = process.env.METERGRAPH_TEST_LORA_BASE;
+
+async function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "cli-local-training-"));
+  t.after(() => rmSync(cwd, {recursive:true, force:true}));
+  const run = async (...args) => {
+    const r = await runCli([...args,"--json"], {cwd, offline:true, timeoutMs:180000});
+    assert.equal(r.stderr, "");
+    assert.doesNotMatch(r.stdout, /private-sample/);
+    return parseJsonLine(r.stdout);
+  };
+  const labels = new Map();
+  const rows = Array.from({length:36}, (_,i) => {
+    const yes = i % 2 === 0;
+    labels.set(String(i), yes);
+    return { id:String(i), type:"GENERATION", model:"example", input:"private-sample " +
+      (yes ? "my subscription invoice " : "broken password reset ") + i, output: {billing:!yes} };
+  });
+  writeFileSync(join(cwd,"input.json"), JSON.stringify(rows));
+  const build = await run("dataset","build","input.json","--out","dataset","--rows","all");
+  assert.ok(build.ok);
+  assert.ok((await run("eval","create","dataset","--field","billing","--split","all","--out","suite.json")).ok);
+  const file = join(cwd,"suite.json");
+  const suite = JSON.parse(readFileSync(file));
+  for (const c of suite.checks) c.expected = labels.get(c.caseId);
+  suite.checks[0].expected = null;
+  writeFileSync(file, JSON.stringify(suite));
+  return {cwd,run,suite,file, revision:build.data.revision};
+}
+
+for (const kind of ["classifier","lora"]) {
+  test("train and reload " + kind + " without the CLI", {
+    skip: process.platform === "win32" || (kind === "lora" && !base), timeout:360000,
+  }, async t => {
+    const {cwd,run,file,suite,revision} = await fixture(t);
+    const args = ["train",kind,"--dataset","dataset","--labels","suite.json","--python",python];
+    if (kind === "lora") args.push("--base",base);
+    assert.equal((await run(...args,"--out","result")).exit_code, 2);
+    const dry = await run(...args,"--dry-run");
+    assert.equal(dry.data?.excluded, 1);
+    assert.equal(dry.data.datasetRevision, revision);
+    assert.equal(dry.data.providerCostUsd,0);
+    assert.ok(!readdirSync(cwd).includes("result"));
+    const trained = await run(...args,"--approve","--out","result");
+    assert.equal(trained.data?.datasetRevision, revision);
+    assert.ok(trained.data.evaluation.heldout.total > 0);
+    assert.ok((await run("export","result","--out","standalone")).ok);
+    const dir = join(cwd,"standalone");
+    for (const name of readdirSync(dir)) assert.ok(!readFileSync(join(dir,name)).includes("private-sample"));
+    const cases = readFileSync(join(cwd,"dataset","heldout.jsonl"),"utf8").trim().split("\n").map(JSON.parse);
+    const gold = new Map(suite.checks.map(c => [c.caseId,c.expected]));
+    const valid = cases.filter(c => gold.get(c.id) !== null);
+    const result = spawnSync(python, ["-I", ...(kind === "classifier" ? ["-S"] : []), "predict.py", ...(kind === "lora" ? [base] : [])],
+      {cwd:dir, input: JSON.stringify(valid.map(c=>c.request.messages[0].content)), encoding:"utf8",
+        env:{HF_HOME:join(cwd,"cache"),HF_HUB_OFFLINE:"1"}, timeout:90000});
+    assert.equal(result.status, 0);
+    const predictions = JSON.parse(result.stdout);
+    assert.equal(predictions.length,valid.length);
+    assert.equal(valid.filter((c,i)=>predictions[i]===gold.get(c.id)).length,trained.data.evaluation.heldout.correct);
+    if (kind === "classifier") assert.ok(trained.data.evaluation.heldout.beatsBaseline);
+    writeFileSync(join(cwd,"result",kind === "classifier" ? "model.json" : "adapter_config.json"),"{}");
+    assert.equal((await run("export","result","--out","changed")).exit_code,2);
+    suite.checks.forEach(c => c.expected = false);
+    writeFileSync(file,JSON.stringify(suite));
+    assert.equal((await run(...args,"--dry-run")).exit_code,2);
+  });
+}

@@ -1,3 +1,4 @@
+import { training } from "./local-training.js";
 import { localEval } from "./local-eval.js";
 import { runEngine } from "./local-engine.js";
 import { runPricing } from "./pricing.js";
@@ -128,7 +129,8 @@ async function run(argv, { stdout, stderr, stdin }) {
   }
 
   if (parsed.local) {
-    const response = ["demo", "dataset", "eval"].includes(parsed.command) ? localEval(parsed) : await runEngine(parsed);
+    const response = ["train", "export"].includes(parsed.command) ? await training(parsed)
+      : ["demo", "dataset", "eval"].includes(parsed.command) ? localEval(parsed) : await runEngine(parsed);
     const result = envelope({ command: parsed.command, ...response });
     if (parsed.json) stdout.write(toJsonLine(result));
     else if (response.message) (response.data ? stdout : stderr).write(response.message + "\n");
