@@ -18,6 +18,7 @@
     "native/manifest.json",
     "native/README.md",
     "native/bin/*",
+    "assets/local/support.json",
     "assets/skill/SKILL.md",
     "assets/skill/manifest.json",
     "assets/skills/manifest.json",

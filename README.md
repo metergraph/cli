@@ -18,6 +18,88 @@ npx --yes metergraph-cli@latest --help
 
 Published on npm as `latest`. See the [changelog](https://github.com/metergraph/cli/blob/main/CHANGELOG.md).
 
+## Try a local eval
+
+From a source checkout on Node 22 or newer, run `npm link` or use
+`node bin/metergraph.js` in place of `metergraph`. No account, engine install
+or provider key is needed for the example or for checking a saved run.
+
+```sh
+metergraph demo --out .
+metergraph eval run quantity.json --sample --arm floor_a1
+metergraph eval run quantity.json --sample --arm floor_a2
+metergraph eval run quantity.json --sample --arm t1 --json
+```
+
+The customer asked for five units. Both reruns return five. The cheaper model
+returns six, so the last command deliberately exits **21**. A difference by
+itself cannot tell you which model was right. The check uses the independent
+expectation in `quantity.json`. The demo never overwrites an existing file.
+
+### Check your own results
+
+Save a file such as `checks.json` with one or more expectations. Use the case
+ID from the run and a top-level response field. Review expected values against
+your product requirements. Do not automatically accept the recorded response.
+
+```json
+{
+  "version": 1,
+  "checks": [
+    { "caseId": "call-0003", "field": "quantity", "expected": 5 }
+  ]
+}
+```
+
+```sh
+metergraph eval run checks.json --input results/run.json --arm t1 --json
+```
+
+This accepts ezswap `metergraph.replay-run/v1` files up to 16 MiB and up to
+1,000 exact string, number or boolean checks. Choose a treatment such as
+`t1` or a baseline rerun (`floor_a1` or `floor_a2`). Output includes a SHA-256
+suite revision and numbered verdicts. Missing fields fail. Missing cases,
+refusals and malformed responses produce unavailable verdicts. If any check is
+unavailable the command exits 22, even if another failed. Keep the suite in
+version control only after reviewing it for sensitive data.
+
+### Record and replay
+
+Live recording, replay and rendering full reports use the official
+[ezswap 0.4.0 executable](https://github.com/metergraph/ezswap/releases/tag/v0.4.0).
+Extract the matching archive into a trusted directory and set
+`METERGRAPH_EZSWAP` to the absolute executable path. The CLI verifies the
+platform digest and never searches PATH or downloads an executable.
+Existing ezswap installs and config files are unchanged. This integration
+ignores ezswap.yaml. Provide settings explicitly.
+
+```sh
+export METERGRAPH_EZSWAP="$HOME/bin/ezswap"
+metergraph record --out recording --upstream https://api.openai.com
+# Point your app at the printed loopback URL. Stop recording with Ctrl-C.
+metergraph replay estimate recording/traces.jsonl --map --models openai/gpt-5-mini --no-price-lookup
+```
+
+The proxy forwards requests including provider credentials to the chosen upstream.
+The default replay endpoint is OpenRouter. Review destination and budget first.
+Running a map sends captured content to providers and can cost money. Provide
+the relevant provider key in the environment. For scripts, use `--yes` only
+after approving that exact run. This example explicitly uses the OpenAI preset.
+
+```sh
+metergraph replay map recording/traces.jsonl --endpoint openai --floor-endpoint openai --models gpt-5-mini --budget 1 --out results
+metergraph replay report results/run.json --map --html comparison.html
+```
+
+Use `replay run` for a single comparison. `--no-price-lookup` disables remote
+price lookup. Without it, unknown model names can go to the pricing service.
+Keep recordings, reports, engine JSON and HTML private. They can include prompts
+and responses. Neither the demo nor the eval command uploads files to a workspace.
+Hosted `experiments` remains a separate command.
+
+The bundled synthetic run is from [ezswap's support example](https://github.com/metergraph/ezswap/blob/v0.4.0/demo/map-run.json)
+under Apache-2.0.
+
 ## Quickstart
 
 **1. Set up the project.** Run this in your project directory. It opens your browser to
@@ -123,9 +205,9 @@ The CLI is built to be run by Codex, Claude Code and Cursor as well as by people
   `schema_version`, `command`, `ok`, `outcome`, `exit_code`, `data` and `error`.
   Failures carry a fixed `error.reason` and, where useful, a `data.next_action` that
   tells the agent what to do next.
-- **No hidden prompts.** Only `setup` asks questions, and only a person at a terminal:
+- **No hidden prompts.** Live replay can ask for spend approval. Among workspace commands, `setup` asks questions, and only a person at a terminal:
   with stdin and stdout both terminals, no `--json` and no `CI`, it asks for what its
-  flags leave out and prints the full command before running it. Otherwise no command
+  flags leave out and prints the full command before running it. Otherwise setup never
   reads stdin or asks a question, so an agent or script gets the same flag errors as
   before. `--no-browser`
   prints the sign in URL for a person to open instead of launching a browser. With
@@ -261,15 +343,16 @@ Exit codes are stable. Changing one is a breaking change. Codes 10 to 18 are not
 | 18 | `action_required` | A person must act before the command can finish; `data.next_action` says what to do. `login` and `setup` with `--json --no-browser` exit with this as soon as an approval URL exists (`next_action.kind: "open_url"`), while a background process waits for the approval until `--timeout-ms`. After approval, run the same command again to continue. |
 | 19 | `refused` | The service refused an experiment for a stated reason, such as its budget, the daily cap, experiments already running or a model it cannot price; `data.refusal` says which. Nothing was started. |
 | 20 | `unconfirmed` | An `experiments start` request reached the service but its result was not confirmed (a timeout, a dropped connection, a server error or an answer that does not match the contract), so an experiment may exist and may run. List experiments before starting again; each start creates one. |
+| 21 | `eval_failed` | At least one local check failed. |
+| 22 | `eval_unavailable` | A check could not be scored. |
 
 ## Security and privacy
 
-- **No usage telemetry.** The CLI collects no analytics about how you use it. It talks
-  only to the Metergraph origin you point it at.
+- **No usage telemetry.** The CLI collects no analytics about how you use it. Local recording and replay can contact providers and the pricing service as described above.
 - **Least access.** Sign in grants only the Metadata scope, `agent:metadata`. The CLI
   never requests Debug or Replay access, never falls back to broader access, and the read
   commands never read retained prompts, responses or other content, whichever credential
-  they use. It calls no model provider. A coding-agent key a workspace owner created with
+  they use. Metadata reads call no model provider. A coding-agent key a workspace owner created with
   the Debug role and workflow permissions is accepted, so one key serves an agent;
   the read commands still send only their Metadata requests with it. `experiments start`
   needs Debug access and Allow analysis starts; the service then replays the sampled calls
@@ -277,9 +360,8 @@ Exit codes are stable. Changing one is a breaking change. Codes 10 to 18 are not
 - **Credentials.** The sign in grant is stored per user in `~/.config/metergraph`
   (`AppData\Roaming\Metergraph` on Windows), as owner-only files on Linux and macOS and
   encrypted with DPAPI on Windows. The ingest key goes only into the project's private
-  `.env`, which `setup` adds to `.gitignore`. No command accepts a credential on the
-  command line, in the environment or on stdin, or prints one.
-- **Files it writes in your project:** `.env` (from `setup`), the skill file, and
+  `.env`, which `setup` adds to `.gitignore`. Local replay uses provider environment variables separately from workspace sign in.
+- **Workspace setup files:** `.env` (from `setup`), the skill file, and
   secret-free state under `.metergraph/` that is safe to commit. The skill installer
   never replaces a file it did not write and has no force option.
 - **Public pricing.** Pricing reads send no credentials and return public catalog data.

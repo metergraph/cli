@@ -1,3 +1,4 @@
+import { LOCAL } from "./local-help.js";
 import { actionHelpData, displayOptions } from "./action-help.js";
 import { PRICING_OPTIONS } from "./pricing-args.js";
 import {
@@ -515,6 +516,7 @@ export function helpData(topic, action = null) {
   const data = {
     topic,
     usage: [
+      ...Object.values(LOCAL).flatMap(entry => entry.slice(1)),
       "metergraph --help [--json]",
       "metergraph --version [--json]",
       "metergraph doctor [--url ORIGIN] [--timeout-ms N] [--json]",
@@ -530,6 +532,7 @@ export function helpData(topic, action = null) {
       ...TOOLS_USAGE,
     ],
     commands: [
+      ...Object.entries(LOCAL).map(([name, [summary]]) => ({ name, summary, options: [JSON_OPTION] })),
       { name: "pricing", summary: "Public model discovery, lookup and calculation. Current market board; historical charts in local reference mode.",
         options: [...PRICING_OPTIONS.map(name => ({ name, value: "VALUE", summary: "See metergraph help pricing and docs/pricing.md." })),
           { name: "--batch", value: null, summary: "Use batch pricing for cost." }, JSON_OPTION] },
@@ -651,6 +654,13 @@ export function helpData(topic, action = null) {
 }
 
 export function helpText(topic, style = PLAIN, action = null, advanced = false) {
+  if (Object.hasOwn(LOCAL, topic)) {
+    const [summary, ...usage] = LOCAL[topic];
+    return [summary, "", ...usage, "", ...(["record", "replay"].includes(topic)
+      ? ["Set METERGRAPH_EZSWAP to the absolute path of the official v0.4.0 executable.",
+        "Replay accepts --endpoint, --budget, --sample, --out, --html, --map, --yes and --json."]
+      : ["Start with metergraph demo --out .", "Exit 21 means a failed check. Exit 22 means incomplete evidence."]), ""].join("\n");
+  }
   const lines = [];
   if (action) {
     const entry = actionHelpData(topic, action, helpData(topic).commands);
@@ -950,6 +960,7 @@ function commandHelp(topic, lines, style, advanced) {
 
 function rootHelp(style) {
   const groups = [
+    ["Local", Object.entries(LOCAL).map(([name, [summary]]) => [name, summary])],
     ["Get started", [
       ["setup", "Connect your app and install an agent skill"],
       ["login", "Sign in to a workspace"],

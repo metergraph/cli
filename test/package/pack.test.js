@@ -19,6 +19,7 @@ const isWindows = process.platform === "win32";
 const EXPECTED_FILES = [
   "LICENSE",
   "README.md",
+  "assets/local/support.json",
   "assets/skill/SKILL.md",
   "assets/skill/manifest.json",
   "assets/skills/manifest.json",
@@ -63,6 +64,9 @@ const EXPECTED_FILES = [
   "src/experiments-output.js",
   "src/experiments.js",
   "src/http.js",
+  "src/local-engine.js",
+  "src/local-eval.js",
+  "src/local-help.js",
   "src/origin.js",
   "src/output.js",
   "src/pricing-args.js",
@@ -511,4 +515,85 @@ test("the installed CLI exposes public pricing actions without requiring login",
   assert.equal(bad.code, 2);
   assert.equal(parseJsonLine(bad.stdout).error.reason, "missing_channel");
   assert.equal(bad.stderr, "");
+});
+
+test("packed local demo and eval work without an engine or account", async () => {
+  const bin = path.join(projectDir, "node_modules", "metergraph-cli", "bin", "metergraph.js");
+  const local = args => run(process.execPath, [bin, ...args, "--json"], {cwd:projectDir});
+  check(await local(["demo", "--out", "."]), "demo");
+  for (const [arm, code] of [["floor_a1",0], ["t1",21]]) {
+    const result = await local(["eval","run","quantity.json","--sample","--arm",arm]);
+    assert.equal(result.code, code);
+    assert.equal(parseJsonLine(result.stdout).exit_code, code);
+  }
+});
+
+test("installed CLI records, replays and scores against a loopback provider", {
+  skip: !process.env.METERGRAPH_EZSWAP || isWindows, timeout: 45000,
+}, async t => {
+  const { createServer } = await import("node:http");
+  const { once } = await import("node:events");
+  const bin = path.join(projectDir, "node_modules", "metergraph-cli", "bin", "metergraph.js");
+  const local = args => run(process.execPath, [bin, ...args, "--json"], { cwd: projectDir });
+  let calls = 0;
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const { model } = JSON.parse(body);
+    calls++;
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify({
+      id: "chatcmpl-synthetic", object: "chat.completion", created: 1772442000, model,
+      choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant",
+        content: JSON.stringify({ quantity: model.includes("gpt-5-mini") ? 6 : 5 }) } }],
+      usage: { prompt_tokens: 12, completion_tokens: 5, total_tokens: 17 },
+    }));
+  });
+  server.listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const upstream = "http://127.0.0.1:" + server.address().port;
+  const recorder = spawn(process.execPath, [bin, "record", "--port", "0", "--upstream", upstream, "--out", "capture"],
+    { cwd: projectDir, env: npmEnv, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => { if (recorder.exitCode === null) recorder.kill("SIGINT"); });
+  const stopped = once(recorder, "close");
+  let output = "", url;
+  for await (const chunk of recorder.stdout.iterator({ destroyOnReturn: false })) {
+    output += chunk;
+    url = output.match(/http:\/\/127\.0\.0\.1:\d+\/v1/)?.[0];
+    if (url) break;
+  }
+  assert.ok(url, "recorder did not start");
+  recorder.stdout.resume();
+  for (let i = 0; i < 12; i++) {
+    const response = await fetch(url + "/chat/completions", { method: "POST",
+      headers: { "content-type": "application/json", "X-Ezswap-Part": "orders" },
+      body: JSON.stringify({ model: "gpt-4o-mini", response_format: { type: "json_object" },
+        messages: [{ role: "user", content: "Order " + i + " contains 5 units. Return quantity as JSON." }] }),
+    });
+    assert.equal(response.status, 200);
+    await response.text();
+  }
+  recorder.kill("SIGINT");
+  assert.equal((await stopped)[0], 0);
+  const options = ["capture/traces.jsonl", "--models", "openai/gpt-5-mini", "--endpoint", upstream + "/v1",
+    "--floor-endpoint", upstream + "/v1", "--no-price-lookup", "--budget", "1"];
+  check(await local(["replay", "estimate", ...options, "--map"]), "estimate");
+  assert.equal((await local(["replay", "map", ...options])).code, 19);
+  assert.equal(calls, 12);
+  const result = check(await local(["replay", "map", ...options, "--yes", "--out", "mapped"]), "map");
+  assert.equal(calls, 48);
+  const { runFile } = parseJsonLine(result.stdout).data;
+  check(await local(["replay", "report", runFile, "--map", "--html", "result.html"]), "report");
+  assert.ok(existsSync(path.join(projectDir, "result.html")));
+  const cases = JSON.parse(readFileSync(runFile, "utf8")).cases;
+  assert.equal(cases.length, 12);
+  writeFileSync(path.join(projectDir, "checks.json"), JSON.stringify({ version: 1,
+    checks: cases.map(c => ({ caseId: c.id, field: "quantity", expected: 5 })) }));
+  for (const [arm, code] of [["floor_a1", 0], ["floor_a2", 0], ["t1", 21]]) {
+    const r = await local(["eval", "run", "checks.json", "--input", runFile, "--arm", arm]);
+    assert.equal(r.code, code);
+    assert.equal(parseJsonLine(r.stdout).data.checks.length, 12);
+  }
+  assert.equal(calls, 48);
 });

@@ -234,6 +234,8 @@ export const EXIT_CODES = Object.freeze({
   action_required: 18,
   refused: 19,
   unconfirmed: 20,
+  eval_failed: 21,
+  eval_unavailable: 22,
 });
 
 export const EXIT_CODE_MEANINGS = Object.freeze({
@@ -277,6 +279,8 @@ export const EXIT_CODE_MEANINGS = Object.freeze({
   refused:
     "The service refused the experiment for a stated reason, such as its budget, the daily cap, experiments " +
     "already running or a request it cannot price; data.refusal says which. Nothing was started.",
+  eval_failed: "A local check failed.",
+  eval_unavailable: "At least one local check could not be scored.",
   unconfirmed:
     "An experiment start reached the service but its result was not confirmed, so an experiment may have " +
     "been recorded and may run. List the workload's experiments before starting again: each start creates one.",
