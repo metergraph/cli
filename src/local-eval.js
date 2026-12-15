@@ -1,35 +1,76 @@
+import { dataset, loadDataset, options, LocalError } from "./local-dataset.js";
 import { createHash } from "node:crypto";
-import { closeSync, constants, fstatSync, openSync, readSync, writeFileSync } from "node:fs";
+import { read, save } from "./local-files.js";
 import { join } from "node:path";
 
 // From metergraph/ezswap v0.4.0 demo/map-run.json (Apache-2.0).
 const sample = new URL("../assets/local/support.json", import.meta.url);
 // The customer's request specifies five units independently of any output.
 const example = { version: 1, checks: [{ caseId: "call-0003", field: "quantity", expected: 5 }] };
-const limit = 16 * 1024 * 1024;
-
-function read(file) {
-  const fd = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0));
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size > limit) throw Error();
-    const bytes = Buffer.alloc(stat.size + 1);
-    let n = 0;
-    while (n < bytes.length) {
-      const count = readSync(fd, bytes, n, bytes.length - n);
-      if (!count) break;
-      n += count;
-    }
-    if (n !== stat.size) throw Error();
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, n)));
-  } finally {
-    closeSync(fd);
+function createSuite(dir, flags) {
+  const opts = options(flags, ["--field", "--out", "--split"]);
+  const field = opts["--field"], out = opts["--out"], split = opts["--split"] ?? "validation";
+  if (!dir || !field || !out || !["all", "train", "validation", "heldout"].includes(split)) {
+    throw new LocalError("Use eval create DIR --field FIELD --out FILE [--split validation|train|heldout|all].");
   }
+  const { rows, revision, manifest } = loadDataset(dir);
+  const checks = [];
+  for (const [i, row] of rows.entries()) {
+    if (split !== "all" && manifest.rows[i].split !== split) continue;
+    checks.push({ caseId: row.id, field, expected: null });
+  }
+  const suite = { version: 2, dataset: revision, split, checks };
+  try { save(out, JSON.stringify(suite, null, 2) + "\n"); }
+  catch { throw new LocalError("Choose a new writable file for the suite. Existing files are never overwritten."); }
+  return { outcome: "ok", data: { revision, split, checks: checks.length },
+    message: [checks.length + " blank checks   " + split,
+      "Review each request in cases.jsonl. Replace null with your own expected value.",
+      "Run metergraph eval run SUITE --dataset DIR to check recorded outputs."].join("\n") };
+}
+
+function boundRun(dir, suite, input) {
+  const { rows, manifest, revision } = loadDataset(dir);
+  if (suite.version !== 2 || suite.dataset !== revision ||
+      !["all", "train", "validation", "heldout"].includes(suite.split)) {
+    throw new LocalError("Suite and dataset revisions do not match. Recreate the suite for this dataset.");
+  }
+  const selected = rows.filter((_, i) => suite.split === "all" || manifest.rows[i].split === suite.split);
+  const ids = new Set(selected.map(r => r.id));
+  const covered = new Set();
+  for (const check of suite.checks) {
+    if (!ids.has(check.caseId)) throw new LocalError("The suite references a case outside its selected split.");
+    if (check.expected == null) throw new LocalError("Review all labels first. Replace each null expectation in the suite.");
+    covered.add(check.caseId);
+  }
+  if (covered.size !== ids.size) throw new LocalError("The suite needs at least one check per selected case.");
+  if (!input) return { schema: "metergraph.replay-run/v1", replays: selected.map(row => ({
+    caseId: row.id, status: "ok", arm: "recorded", output: row.response.choices[0].message.content,
+  })) };
+  const run = read(input);
+  const byId = new Map();
+  for (const c of run.cases) {
+    if (byId.has(c.id)) throw Error();
+    byId.set(c.id, c);
+  }
+  for (const {id, request} of selected) {
+    const c = byId.get(id);
+    if (!c) {
+      if (run.replays.some(r => r.caseId === id)) throw Error();
+      continue; // An unsampled case must be unavailable.
+    }
+    const messages = [...c.messages];
+    if (c.system) messages.unshift({role: "system", content: c.system});
+    if (request.model !== c.model || request.messages.length !== messages.length ||
+        request.messages.some((m, i) => m.role !== messages[i].role || m.content !== messages[i].content)) {
+      throw new LocalError("Replay input differs from the dataset for a selected case.");
+    }
+  }
+  return run;
 }
 
 function checkSuite(suite) {
-  if (suite.version !== 1 || !Array.isArray(suite.checks) || !suite.checks.length ||
-      suite.checks.length > 1000 || Object.keys(suite).length !== 2) throw Error();
+  if (![1, 2].includes(suite.version) || !Array.isArray(suite.checks) || !suite.checks.length ||
+      suite.checks.length > 1000 || Object.keys(suite).length !== (suite.version === 2 ? 4 : 2)) throw Error();
   for (const check of suite.checks) {
     const { caseId, field, expected } = check;
     if (Object.keys(check).length !== 3 || typeof caseId !== "string" || !caseId ||
@@ -51,7 +92,7 @@ function evaluate(run, suite, arm) {
   const checks = suite.checks.map(({ caseId, field, expected }, index) => {
     const row = rows.get(caseId);
     let verdict = "unavailable";
-    if (row?.status === "ok" && !row.refusal && typeof row.output === "string") {
+    if (row?.status === "ok" && !row.refusal && !["length", "content_filter"].includes(row.finishReason) && typeof row.output === "string") {
       try {
         const obj = JSON.parse(row.output);
         if (obj && typeof obj === "object" && !Array.isArray(obj)) {
@@ -64,8 +105,48 @@ function evaluate(run, suite, arm) {
   return { revision, arm, checks };
 }
 
+function compare(run, suite, candidate) {
+  const arms = ["floor_a1", "floor_a2", candidate];
+  const scores = arms.map(arm => evaluate(run, suite, arm));
+  const indices = new Map();
+  for (const [index, check] of suite.checks.entries()) {
+    if (!indices.has(check.caseId)) indices.set(check.caseId, []);
+    indices.get(check.caseId).push(index);
+  }
+  const rows = arms.map(arm => new Map(run.replays.filter(r => r.arm === arm).map(r => [r.caseId, r])));
+  const metrics = arms.map(arm => ({ arm, failedCases: 0, failedChecks: 0, costUsd: 0, latencyMs: 0 }));
+  let paired = 0, baselineDisagreements = 0;
+  for (const [id, checks] of indices) {
+    if (scores.some(s => checks.some(i => s.checks[i].verdict === "unavailable"))) continue;
+    paired++;
+    if (checks.some(i => scores[0].checks[i].verdict !== scores[1].checks[i].verdict)) baselineDisagreements++;
+    for (const [j, summary] of metrics.entries()) {
+      const failed = checks.filter(i => scores[j].checks[i].verdict === "fail").length;
+      summary.failedChecks += failed;
+      if (failed) summary.failedCases++;
+      for (const key of ["costUsd", "latencyMs"]) {
+        const value = rows[j].get(id)[key];
+        if (summary[key] !== null) summary[key] = Number.isFinite(value) && value >= 0 ? summary[key] + value : null;
+      }
+    }
+  }
+  for (const m of metrics) {
+    for (const key of ["costUsd", "latencyMs"]) m[key] = paired && m[key] !== null ? m[key] / paired : null;
+  }
+  const excluded = indices.size - paired;
+  const outcome = excluded ? "eval_unavailable" : metrics[2].failedCases ? "eval_failed" : "ok";
+  return { outcome, reason: outcome === "ok" ? null : outcome,
+    data: { revision: scores[0].revision, paired, excluded, baselineDisagreements, perPairedCase: metrics },
+    message: ["Paired cases " + paired + "   Excluded " + excluded + "   Baseline verdict disagreements " + baselineDisagreements,
+      ...metrics.map(m => [m.arm, m.failedCases + " failed cases", m.failedChecks + " failed checks",
+        m.costUsd === null ? "unknown cost" : "$" + m.costUsd.toFixed(8) + "/case",
+        m.latencyMs === null ? "unknown latency" : m.latencyMs.toFixed(1) + " ms/case"].join("   ")),
+      ...(excluded ? ["Incomplete evidence. Check sampling, failed calls and missing arms."] : [])].join("\n") };
+}
+
 export function localEval({ command, args }) {
   try {
+    if (command === "dataset") return dataset(args);
     if (command === "demo") {
       if (args.length && (args.length !== 2 || args[0] !== "--out")) throw Error();
       const run = read(sample);
@@ -73,8 +154,7 @@ export function localEval({ command, args }) {
       if (args.length) {
         // One exclusive file. Never overwrite a developer's edited expectations.
         try {
-          writeFileSync(join(args[1], "quantity.json"), JSON.stringify(example, null, 2) + "\n",
-            { mode: 0o600, flag: "wx" });
+          save(join(args[1], "quantity.json"), JSON.stringify(example, null, 2) + "\n");
         } catch {
           return { outcome: "filesystem_error", reason: "cannot_create_suite",
             message: "Choose an existing writable directory without quantity.json." };
@@ -91,23 +171,39 @@ export function localEval({ command, args }) {
           "  metergraph eval run quantity.json --sample --arm t1"].join("\n") };
     }
     const [action, file, ...flags] = args;
-    if (action !== "run" || !file || file.startsWith("-")) throw Error();
-    let input, arm;
+    if (action === "create") return createSuite(file, flags);
+    if (!["run", "compare"].includes(action) || !file || file.startsWith("-")) throw Error();
+    let input, arm, dir;
     while (flags.length) {
       const key = flags.shift();
       if (key === "--sample" && !input) input = sample;
       else if (key === "--input" && !input && flags.length) input = flags.shift();
+      else if (key === "--dataset" && !dir && flags.length) dir = flags.shift();
       else if (key === "--arm" && arm === undefined && flags.length) arm = flags.shift();
       else throw Error();
     }
-    if (!input || typeof arm !== "string" || !/^(?:t[1-9]\d*|floor_a[12])$/.test(arm)) throw Error();
-    const data = evaluate(read(input), read(file), arm);
+    if (action === "compare") {
+      arm ??= "t1";
+      if (!input || !/^t[1-9]\d*$/.test(arm)) throw Error();
+    }
+    if (dir && !input && !arm) arm = "recorded";
+    if ((!dir && !input) || (dir && input === sample) || typeof arm !== "string" ||
+        (input ? !/^(?:t[1-9]\d*|floor_a[12])$/.test(arm) : arm !== "recorded")) throw Error();
+    const suite = read(file);
+    if (suite.version === 2 && !dir) throw new LocalError("Pass --dataset DIR to verify this suite against its source.");
+    const run = dir ? boundRun(dir, suite, input) : read(input);
+    if (action === "compare") return compare(run, suite, arm);
+    const data = evaluate(run, suite, arm);
+    data.counts = { pass: 0, fail: 0, unavailable: 0 };
+    for (const c of data.checks) data.counts[c.verdict]++;
     const outcome = data.checks.some(c => c.verdict === "unavailable") ? "eval_unavailable"
       : data.checks.some(c => c.verdict === "fail") ? "eval_failed" : "ok";
     return { outcome, reason: outcome === "ok" ? null : outcome, data,
       message: ["Suite " + data.revision.slice(0, 12) + "   " + arm,
+        Object.entries(data.counts).map(([k,v]) => k + " " + v).join("   "),
         ...data.checks.map(c => "Check " + c.check + "   " + c.verdict.toUpperCase())].join("\n") };
-  } catch {
+  } catch (error) {
+    if (error instanceof LocalError) return { outcome: "invalid_input", reason: "local_data", message: error.message };
     return { outcome: "invalid_input", reason: "invalid_local_input",
       message: "Check the arguments, suite and replay file. Run metergraph " + command + " --help." };
   }

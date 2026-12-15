@@ -36,6 +36,89 @@ returns six, so the last command deliberately exits **21**. A difference by
 itself cannot tell you which model was right. The check uses the independent
 expectation in `quantity.json`. The demo never overwrites an existing file.
 
+## Build an eval from your own traces
+
+Use a local chat recording or a Langfuse observation export. The steps through
+scoring recorded answers need no account, engine, network or provider key.
+Use a private working directory. Inputs, responses and reviewed answers can
+contain customer data.
+
+```sh
+metergraph dataset preview recording/traces.jsonl
+metergraph dataset build recording/traces.jsonl --rows all --out orders
+metergraph dataset verify orders
+metergraph eval create orders --field quantity --out checks.json
+```
+
+1. Review source rows before building. Preview shows row numbers, eligibility,
+   missing content and possible sensitive data. It never prints prompts. Use
+   `--json` for more than 40 rows. The flag heuristic cannot prove data is safe.
+   Select specific records with `--rows 1,3,5`. All means all eligible records.
+2. Open `orders/validation.jsonl` locally. Match each `id` to the corresponding
+   `caseId` in `checks.json`. Read the request and use a trusted reference to
+   replace each `"expected": null` with a string, boolean or number. A customer
+   who asked for five units should yield `"expected": 5`, even if the recorded
+   response says six. No response becomes a label automatically.
+3. Run the checks on the original answers. Keep the suite and frozen dataset
+   together. Changing a label produces a new suite revision.
+
+```sh
+metergraph eval run checks.json --dataset orders
+```
+
+Create checks for a different field by changing `--field`. Each check tests
+one top-level JSON field. Additional checks may be added to the array. Every
+selected case needs at least one reviewed check. Do not tune the checks on
+held-out examples. Use `--split heldout` for a separate final suite.
+
+### Compare the same cases across models
+
+For an existing ezswap map with both baseline reruns and a candidate, run
+
+```sh
+metergraph eval compare checks.json --dataset orders --input results/run.json --arm t1
+metergraph eval run checks.json --dataset orders --input results/run.json --arm t1 --json
+```
+
+To generate the map, first follow the engine setup below. Use only the
+approved split, check the estimate and destination, then approve provider
+spend deliberately. Local estimates with `--no-price-lookup` make no provider
+calls. Live replay sends request content to the selected endpoint.
+
+```sh
+metergraph replay estimate orders/validation.jsonl --map --models openai/gpt-5-mini --no-price-lookup
+metergraph replay map orders/validation.jsonl --models openai/gpt-5-mini --budget 1 --out results
+```
+
+Compare requires matching case IDs, baseline model and messages. It counts
+baseline disagreements in rule verdicts, failed checks and failed cases.
+Average cost and latency use only cases scored on all three arms. Missing
+prices stay unknown. Exit 22 signals incomplete coverage, including cases
+omitted by replay sampling. Choose an appropriate `--sample` before running
+a larger map. These are case-level results, not full-agent task metrics.
+
+### Supported input and privacy
+
+- JSON arrays or JSONL. The chat subset accepts recorded OpenAI-style
+  request/response pairs, text-only ezswap replay-trace/v1 files and Langfuse GENERATION observations with model,
+  input (prompt string, chat messages or a messages object) and output
+  (text, assistant message or structured object). Use a full export.
+  Unsupported tool calls, multimodal rows, missing content and known
+  truncation markers are excluded. Review normalized settings before replay.
+- Limits are 16 MiB per file, 10,000 input records, 1,000 unique cases and
+  1,000 checks. Malformed JSON fails the import. Output needs a new directory.
+- The v1 manifest records the source digest, record numbers, format, groups,
+  split assignment and digest of the normalized chat JSONL. The files use
+  ezswap's raw adapter. Transport headers and unrelated metadata are dropped.
+  Prompt text, IDs and model responses remain sensitive.
+- The first occurrence of each exact sequence of roles and trimmed messages
+  is retained. Common trace IDs link groups before duplicates are removed.
+  At least three independent groups are required. Groups are sorted by digest,
+  with one fifth each (minimum one) for held-out and validation, and the rest
+  for training. This is deterministic for the same source and selection.
+  Keep related data with consistent trace IDs. Semantic duplicates are not
+  detected. Verification checks hashes and partition consistency, not authenticity.
+
 ### Check your own results
 
 Save a file such as `checks.json` with one or more expectations. Use the case

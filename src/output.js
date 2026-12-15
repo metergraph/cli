@@ -656,6 +656,12 @@ export function helpData(topic, action = null) {
 export function helpText(topic, style = PLAIN, action = null, advanced = false) {
   if (Object.hasOwn(LOCAL, topic)) {
     const [summary, ...usage] = LOCAL[topic];
+    if (topic === "dataset") return [summary, "", ...usage, "",
+      "Input: chat JSONL or Langfuse GENERATION exports. Preview before selecting rows.",
+      "Use a new private directory. At least three independent input groups are required.", ""].join("\n");
+    if (topic === "eval") return [summary, "", ...usage, "",
+      "Review the requests and fill in expected values before running checks.",
+      "Default split: validation. Exit 21: failed check. Exit 22: incomplete evidence.", ""].join("\n");
     return [summary, "", ...usage, "", ...(["record", "replay"].includes(topic)
       ? ["Set METERGRAPH_EZSWAP to the absolute path of the official v0.4.0 executable.",
         "Replay accepts --endpoint, --budget, --sample, --out, --html, --map, --yes and --json."]

@@ -56,7 +56,7 @@ test("help works offline in text and JSON form", async () => {
   assert.deepEqual(
     result.data.commands.map((command) => command.name),
     [
-      "demo", "eval", "replay", "record",
+      "demo", "dataset", "eval", "replay", "record",
       "pricing",
       "doctor",
       "skill install",

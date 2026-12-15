@@ -128,7 +128,7 @@ async function run(argv, { stdout, stderr, stdin }) {
   }
 
   if (parsed.local) {
-    const response = ["demo", "eval"].includes(parsed.command) ? localEval(parsed) : await runEngine(parsed);
+    const response = ["demo", "dataset", "eval"].includes(parsed.command) ? localEval(parsed) : await runEngine(parsed);
     const result = envelope({ command: parsed.command, ...response });
     if (parsed.json) stdout.write(toJsonLine(result));
     else if (response.message) (response.data ? stdout : stderr).write(response.message + "\n");

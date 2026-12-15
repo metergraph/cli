@@ -64,6 +64,8 @@ const EXPECTED_FILES = [
   "src/experiments-output.js",
   "src/experiments.js",
   "src/http.js",
+  "src/local-dataset.js",
+  "src/local-files.js",
   "src/local-engine.js",
   "src/local-eval.js",
   "src/local-help.js",
@@ -576,7 +578,22 @@ test("installed CLI records, replays and scores against a loopback provider", {
   }
   recorder.kill("SIGINT");
   assert.equal((await stopped)[0], 0);
-  const options = ["capture/traces.jsonl", "--models", "openai/gpt-5-mini", "--endpoint", upstream + "/v1",
+  const preview = await local(["dataset", "preview", "capture/traces.jsonl"]);
+  assert.equal(parseJsonLine(preview.stdout).data.counts.eligible, 12);
+  check(await local(["dataset", "build", "capture/traces.jsonl", "--rows", "all", "--out", "frozen"]), "build");
+  check(await local(["dataset", "verify", "frozen"]), "verify");
+  check(await local(["eval", "create", "frozen", "--field", "quantity", "--out", "checks.json", "--split", "all"]), "draft");
+  const recorded = ["eval", "run", "checks.json", "--dataset", "frozen"];
+  assert.equal((await local(recorded)).code, 2);
+  const file = path.join(projectDir, "checks.json");
+  const draft = JSON.parse(readFileSync(file, "utf8"));
+  for (const c of draft.checks) {
+    assert.equal(c.expected, null);
+    c.expected = 5; // Independent expectation from the generated request above.
+  }
+  writeFileSync(file, JSON.stringify(draft));
+  check(await local(recorded), "recorded");
+  const options = ["frozen/cases.jsonl", "--models", "openai/gpt-5-mini", "--endpoint", upstream + "/v1",
     "--floor-endpoint", upstream + "/v1", "--no-price-lookup", "--budget", "1"];
   check(await local(["replay", "estimate", ...options, "--map"]), "estimate");
   assert.equal((await local(["replay", "map", ...options])).code, 19);
@@ -588,10 +605,14 @@ test("installed CLI records, replays and scores against a loopback provider", {
   assert.ok(existsSync(path.join(projectDir, "result.html")));
   const cases = JSON.parse(readFileSync(runFile, "utf8")).cases;
   assert.equal(cases.length, 12);
-  writeFileSync(path.join(projectDir, "checks.json"), JSON.stringify({ version: 1,
-    checks: cases.map(c => ({ caseId: c.id, field: "quantity", expected: 5 })) }));
+  const comparison = await local(["eval", "compare", "checks.json", "--dataset", "frozen", "--input", runFile]);
+  assert.equal(comparison.code, 21);
+  const summary = parseJsonLine(comparison.stdout).data;
+  assert.equal(summary.paired, 12);
+  assert.equal(summary.excluded, 0);
+  assert.deepEqual(summary.perPairedCase.map(m => m.failedCases), [0, 0, 12]);
   for (const [arm, code] of [["floor_a1", 0], ["floor_a2", 0], ["t1", 21]]) {
-    const r = await local(["eval", "run", "checks.json", "--input", runFile, "--arm", arm]);
+    const r = await local([...recorded, "--input", runFile, "--arm", arm]);
     assert.equal(r.code, code);
     assert.equal(parseJsonLine(r.stdout).data.checks.length, 12);
   }
