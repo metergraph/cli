@@ -568,3 +568,23 @@ another checkout's grant. Moving a checkout or upgrading a legacy sign-in
 requires a fresh browser sign-in. Legacy grants are kept for their original
 owner to revoke from the deployment's Keys page; a copied binding cannot remove
 them. No credential or absolute project path is stored in the public binding.
+
+### Take a comparison into a workspace
+
+After reviewing labels and replaying the same dataset, run
+
+```sh
+metergraph eval handoff checks.json --dataset data --input run.json --out comparison.json --portable
+```
+
+Review the file locally. It holds paired and excluded counts, baseline disagreements,
+failed cases by arm and rounded cost and latency changes versus the first baseline.
+No upload happens. Open the printed link, select the file, sign in or sign up, confirm
+the workspace and save. Identical summaries share a snapshot in that workspace.
+
+Omit `--portable` for a snapshot alone. With it, a suite checking one common field
+(quantity, label, category, status, score, answer or success) with one JSON type
+(number, string or boolean) proposes a separate required-field check. The CLI tests this rule locally and prints its own score separately from the original checks. It does
+not transfer expected values or test semantic correctness. Review the proposed
+schema before adding it to Evals. Use a verified workload and review the estimate
+and content permissions before starting any hosted analysis.

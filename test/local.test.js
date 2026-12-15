@@ -138,6 +138,18 @@ test("versioned checks require reviewed labels and the correct input and split",
   const first = await compare();
   assert.equal(first.code, 21);
   assert.deepEqual(parseJsonLine(first.stdout).data.perPairedCase.map(m => m.costUsd), [0.1,0.1,0.01]);
+  const exportFile = (...flags) => run("eval","handoff","checks.json","--dataset","data","--input","run.json","--out","transfer.json",...flags);
+  replay.private = "SENSITIVE_SENTINEL";
+  await compare();
+  const exported = await exportFile("--portable");
+  assert.equal(exported.code, 0);
+  assert.deepEqual(parseJsonLine(exported.stdout).data.schemaScore, {pass:1,fail:0,unavailable:0});
+  assert.doesNotMatch(exported.stdout, /SENSITIVE_SENTINEL/);
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd,"transfer.json"))), {
+    version:1, source:"local", paired:1, excluded:0, disagreements:0, failed:[0,0,1],
+    costChange:-90, latencyChange:0, rule:{field:"quantity",type:"number"},
+  });
+  assert.equal((await exportFile()).code, 2);
   delete replay.replays[2].costUsd;
   assert.equal(parseJsonLine((await compare()).stdout).data.perPairedCase[2].costUsd, null);
   replay.replays.pop();
