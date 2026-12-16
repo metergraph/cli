@@ -25,11 +25,10 @@ def add(out, name, data, executable=False):
     out.addfile(info, io.BytesIO(data))
 
 
-def build(base, directory, output):
+def engines(directory, pins):
     sums = (directory / "checksums.txt").read_bytes()
     if digest(sums) != CHECKSUMS:
         raise ValueError("Unexpected ezswap release manifest")
-    results = []
     for line in sums.decode().splitlines():
         expected, name = line.split()
         _, version, system, machine = name.split(".tar")[0].removesuffix(".zip").split("_")
@@ -46,9 +45,26 @@ def build(base, directory, output):
         else:
             with tarfile.open(fileobj=io.BytesIO(data)) as archive:
                 engine, license = (archive.extractfile(k).read() for k in (exe, "LICENSE"))
-        pins = base.extractfile("package/src/local-engine.js").read().decode()
         if f'"{target}": "{digest(engine)}"' not in pins:
             raise ValueError(target)
+        yield target, exe, engine, license
+
+
+def stage(directory):
+    pins = Path("src/local-engine.js").read_text()
+    for target, exe, engine, license in engines(directory, pins):
+        folder = Path("engine") / target
+        folder.mkdir(parents=True)
+        (folder / exe).write_bytes(engine)
+        (folder / exe).chmod(0o755)
+        (folder / "LICENSE").write_bytes(license)
+
+
+def build(base, directory, output):
+    pins = base.extractfile("package/src/local-engine.js").read().decode()
+    results = []
+    for target, exe, engine, license in engines(directory, pins):
+        os, cpu = target.split("-")
         dest = output / f"metergraph-cli-{VERSION}-{target}.tgz"
         with gzip.GzipFile(str(dest), "wb", mtime=0) as gz, tarfile.open(fileobj=gz, mode="w") as out:
             for item in base:
@@ -67,6 +83,9 @@ def build(base, directory, output):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--stage"]:
+        stage(Path(sys.argv[2]))
+        sys.exit(0)
     source, output = map(Path, sys.argv[1:])
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:

@@ -34,7 +34,22 @@ function normalize(row, index) {
   const native = row.schema === "metergraph.replay-trace/v1";
   if (native) {
     const req = row.request;
-    if (!req?.messages || !row.response?.text) return { status: "metadata_only" };
+    if (!req?.messages || !row.response) return { status: "metadata_only" };
+    const turns = row.response.messages;
+    let text = row.response.text;
+    if (turns != null) {
+      const turn = turns[0];
+      if (!Array.isArray(turns) || turns.length !== 1 || turn?.role !== "assistant" ||
+          turn.tool_calls?.length || turn.refusal || turn.truncated ||
+          (turn.finish_reason && turn.finish_reason !== "stop") ||
+          !Array.isArray(turn.parts) || turn.parts.some(p => p?.type !== "text" || !present(p.content ?? p.text))) {
+        return { status: "unsupported" };
+      }
+      const answer = turn.parts.map(p => p.content ?? p.text).join("");
+      if (text != null && text !== answer) return { status: "unsupported" };
+      text = answer;
+    }
+    if (!present(text)) return { status: "metadata_only" };
     if (!Array.isArray(req.messages) || req.messages.some(m => !Array.isArray(m?.parts) ||
         m.parts.some(p => p?.type !== "text" || !present(p.content ?? p.text))) ||
         row.response.tool_calls?.length || row.response.refusal || req.forced_tool ||
@@ -45,7 +60,7 @@ function normalize(row, index) {
     if (req.system) chat.unshift({ role: "system", content: req.system });
     row = { ...row, ts: row.meta?.ts ?? row.ts, trace_id: row.trace_id ?? row.meta?.trace_id,
       request: { ...req, system: undefined, messages: chat }, modelParameters: req.params,
-      response: { choices: [{ message: { content: row.response.text }, finish_reason: row.response.finish_reason }] } };
+      response: { choices: [{ message: { content: text }, finish_reason: row.response.finish_reason }] } };
   }
   const generation = row.type === "GENERATION";
   if (row.type && !generation) return { status: "unsupported" };
@@ -62,7 +77,7 @@ function normalize(row, index) {
       row.truncated || row.meta?.truncated || row.response?.choices?.length > 1 ||
       ["length", "content_filter"].includes(row.response?.choices?.[0]?.finish_reason)) return { status: "unsupported" };
   const output = typeof response === "string" ? response :
-    generation && !response.role && !Object.hasOwn(response, "content") ? JSON.stringify(response) : response.content;
+    generation && !(response.role === "assistant" && Object.hasOwn(response, "content")) ? JSON.stringify(response) : response.content;
   if (!present(output) || JSON.stringify([messages, output]).includes("...[truncated]")) return { status: "unsupported" };
   const input = messages.map(({role, content}) => ({role, content}));
   const key = hash(JSON.stringify(input.map(m => [m.role, m.content.trim()])));

@@ -143,6 +143,17 @@ jobs:
       - name: Unit and subprocess tests
         run: npm test
 
+      - name: Stage pinned replay engines for the npm package
+        run: |
+          set -euo pipefail
+          engines="$RUNNER_TEMP/engines"
+          mkdir "$engines"
+          for file in checksums.txt ezswap_0.4.0_{linux,darwin}_{amd64,arm64}.tar.gz ezswap_0.4.0_windows_{amd64,arm64}.zip; do
+            curl --fail --silent --show-error --location --proto '=https' --retry 3 --max-time 90 \
+              "https://github.com/metergraph/ezswap/releases/download/v0.4.0/$file" -o "$engines/$file"
+          done
+          python3 scripts/package-local.py --stage "$engines"
+
       - name: Packed install smoke test
         run: npm run test:package
 

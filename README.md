@@ -1,6 +1,6 @@
 ![MeterGraph CLI](docs/media/banner.png)
 
-# Would a cheaper model pass your evals?
+# find the intelligence hiding in your traces
 
 Replay LLM traces, turn mistakes into tests and train a small model you can run outside MeterGraph. Start with saved responses on your machine. No account or API key required.
 
@@ -10,10 +10,10 @@ Replay LLM traces, turn mistakes into tests and train a small model you can run 
 
 ## Run your first eval
 
-From this checkout with Node.js 22 or newer, run
+With Node.js 22 or newer, run
 
 ```sh
-npm run demo
+npx --yes metergraph-cli@0.3.0 demo
 ```
 
 ![Edited terminal demo showing two baseline passes and one candidate failure on a synthetic order](docs/media/demo.gif)
@@ -24,7 +24,7 @@ The customer ordered **5** items. Both baseline runs returned 5. The cheaper can
 
 ### Install
 
-From the repository root, run `npm install -g .` for the `metergraph` command. To skip global installation, replace `metergraph` with `node bin/metergraph.js`. These local features are in the source preview. The npm badge shows the published workspace client. Version 0.2.8 does not include the demo.
+Run `npm install -g metergraph-cli@0.3.0` for the `metergraph` command. The npm package includes ezswap 0.4.0. From a source checkout, use `npm run demo` or replace `metergraph` with `node bin/metergraph.js`.
 
 ### Keep the check in CI
 
@@ -108,7 +108,7 @@ npx --yes metergraph-cli@latest traces --limit 20   # one page of trace metadata
 ```
 
 To install it globally instead, run `npm install -g metergraph-cli@latest`. The command is
-`metergraph`. Pin an exact version, such as `metergraph-cli@0.2.8`, when a
+`metergraph`. Pin an exact version, such as `metergraph-cli@0.3.0`, when a
 script must not change with the `latest` tag. Previews use the `next` tag.
 
 ## Command reference

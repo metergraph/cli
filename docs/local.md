@@ -22,6 +22,8 @@ expectation in `quantity.json`. The demo never overwrites an existing file.
 
 ## Build an eval from your own traces
 
+Use strings for large IDs. Exact checks reject integers outside the JavaScript safe range.
+
 Use a local chat recording or a Langfuse observation export. The steps through
 scoring recorded answers need no account, engine, network or provider key.
 Use a private working directory. Inputs, responses and reviewed answers can
@@ -56,6 +58,10 @@ selected case needs at least one reviewed check. Do not tune the checks on
 held-out examples. Use `--split heldout` for a separate final suite.
 
 ### Compare the same cases across models
+
+The CLI matches case IDs, model and message content. Check generation settings
+such as temperature, token limit and response format separately before
+interpreting a comparison. A matching case does not prove identical settings.
 
 For an existing ezswap map with both baseline reruns and a candidate, run
 
@@ -204,7 +210,7 @@ version control only after reviewing it for sensitive data.
 
 Live recording, replay and rendering full reports use the official
 [ezswap 0.4.0 executable](https://github.com/metergraph/ezswap/releases/tag/v0.4.0).
-Platform-specific preview packages include a private copy. For source builds,
+The official npm release and platform previews include a verified copy. For source builds,
 extract the matching archive into a trusted directory and set
 `METERGRAPH_EZSWAP` to the absolute executable path. The CLI verifies the
 platform digest and never searches PATH or downloads an executable.

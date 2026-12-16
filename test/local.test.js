@@ -77,6 +77,7 @@ test("Langfuse preview, review, deduplication, grouping and immutable splits", a
   const cwd = workspace(t);
   const run = (...args) => runCli([...args, "--json"], { cwd, offline: true });
   const rows = observations();
+  rows[0].output = { quantity: 0, content: "line item" };
   rows[1].traceId = rows[0].traceId;
   rows[2].input = rows[1].input;
   rows[3].traceId = rows[2].traceId;
@@ -89,6 +90,8 @@ test("Langfuse preview, review, deduplication, grouping and immutable splits", a
   assert.equal((await build("small", "--rows", "1,2,3,4")).code, 2);
   assert.equal((await build("invalid", "--rows", "8,1,5,6")).code, 2);
   const a = parseJsonLine((await build("a", "--rows", "all")).stdout).data;
+  const saved = readFileSync(join(cwd, "a", "cases.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(JSON.parse(saved.find(row => row.id === "obs-0").response.choices[0].message.content), rows[0].output);
   const b = parseJsonLine((await build("b", "--rows", "7,6,5,4,3,2,1")).stdout).data;
   assert.equal(a.revision, b.revision);
   assert.equal(a.cases, 6);
@@ -189,4 +192,27 @@ test("native text traces preserve the system message and independently reviewed 
   const scored = await run("eval","run",file,"--dataset","orders");
   assert.equal(scored.code, 21);
   assert.deepEqual(parseJsonLine(scored.stdout).data.counts, { pass:4, fail:1, unavailable:0 });
+});
+
+test("import single text-only ezswap messages and reject incomplete or tool responses", async t => {
+  const cwd = workspace(t);
+  const row = { schema:"metergraph.replay-trace/v1", request:{model:"example",messages:[
+    {role:"user",parts:[{type:"text",content:"How many?"}]}
+  ]}};
+  const ok = {role:"assistant",parts:[{type:"text",content:"Five"}],finish_reason:"stop"};
+  const rows = [[ok], [ok,ok], [{...ok,finish_reason:"length"}], [{...ok,parts:[{type:"tool_call"}]}]]
+    .map(messages => ({...row,response:{messages}}));
+  writeFileSync(join(cwd,"cases.jsonl"),rows.map(r => JSON.stringify(r)).join("\n"));
+  const result = await runCli(["dataset","preview","cases.jsonl","--json"],{cwd,offline:true});
+  assert.equal(parseJsonLine(result.stdout).data.counts.eligible,1);
+  assert.equal(parseJsonLine(result.stdout).data.counts.unsupported,3);
+});
+
+test("large rounded numeric labels cannot pass an exact check", async t => {
+  const cwd = workspace(t);
+  writeFileSync(join(cwd,"suite.json"),JSON.stringify({version:1,checks:[
+    {caseId:"call-0003",field:"quantity",expected:2**53}
+  ]}));
+  const r = await runCli(["eval","run","suite.json","--sample","--arm","t1","--json"],{cwd,offline:true});
+  assert.equal(r.code,2);
 });

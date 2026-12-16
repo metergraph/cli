@@ -3,6 +3,13 @@
 `metergraph-cli` is published on npm. Preview versions use the `next` dist-tag;
 `latest` tracks stable releases.
 
+## 0.3.0
+
+- Run a saved eval without an account, build reviewed datasets from trace exports and compare candidate and baseline answers.
+- Bundle verified ezswap 0.4.0 executables for macOS, Linux and Windows on x64 and arm64. Recording and live replay are explicit operations.
+- Train a binary classifier, export a Python predictor or use the optional CPU LoRA recipe for binary decisions.
+- Preview local comparison summaries for compatible workspaces. Case labels stay local.
+
 ## 0.2.8
 
 - Include the Langfuse onboarding guide in the offline skill. Updates verify the

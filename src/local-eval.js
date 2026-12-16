@@ -75,6 +75,7 @@ function checkSuite(suite) {
     const { caseId, field, expected } = check;
     if (Object.keys(check).length !== 3 || typeof caseId !== "string" || !caseId ||
         typeof field !== "string" || !field ||
+        (Number.isInteger(expected) && !Number.isSafeInteger(expected)) ||
         !(typeof expected === "string" || typeof expected === "boolean" || Number.isFinite(expected))) throw Error();
   }
   return createHash("sha256").update(JSON.stringify(suite)).digest("hex");

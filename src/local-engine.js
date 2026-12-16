@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { statSync, readFileSync } from "node:fs";
+import { existsSync, statSync, readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
 // SHA-256 of executables extracted from the verified ezswap v0.4.0 archives.
@@ -41,11 +41,18 @@ function engineArgs(command, args, json) {
   return [action, ...rest];
 }
 
+function enginePath(root, exe) {
+  const bundled = process.platform + "-" + process.arch + "/" + exe;
+  return existsSync(new URL(bundled, root)) ? bundled : exe;
+}
+
 export async function runEngine({ command, args, json }) {
   const argv = engineArgs(command, args, json);
   if (!argv) return invalid;
-  const path = process.env.METERGRAPH_EZSWAP ?? fileURLToPath(
-    new URL(process.platform === "win32" ? "../engine/ezswap.exe" : "../engine/ezswap", import.meta.url));
+  const exe = process.platform === "win32" ? "ezswap.exe" : "ezswap";
+  const root = new URL("../engine/", import.meta.url);
+  const path = process.env.METERGRAPH_EZSWAP ?? fileURLToPath(new URL(
+    enginePath(root, exe), root));
   try {
     if (!path || !isAbsolute(path)) return unavailable;
     const stat = statSync(path);

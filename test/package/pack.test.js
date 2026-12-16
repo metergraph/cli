@@ -16,7 +16,12 @@ const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const sourcePackage = JSON.parse(readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf8"));
 const isWindows = process.platform === "win32";
 
+const bundled = existsSync(path.join(PACKAGE_ROOT, "engine"));
+const engineFiles = bundled ? ["linux", "darwin", "win32"].flatMap(os =>
+  ["arm64", "x64"].flatMap(cpu => ["LICENSE", os === "win32" ? "ezswap.exe" : "ezswap"]
+    .map(file => `engine/${os}-${cpu}/${file}`))) : [];
 const EXPECTED_FILES = [
+  ...engineFiles,
   "LICENSE",
   "README.md",
   "assets/local/support.json",
@@ -535,7 +540,7 @@ test("packed local demo and eval work without an engine or account", async () =>
 });
 
 test("installed CLI records, replays and scores against a loopback provider", {
-  skip: !process.env.METERGRAPH_EZSWAP || isWindows, timeout: 45000,
+  skip: (!bundled && !process.env.METERGRAPH_EZSWAP) || isWindows, timeout: 45000,
 }, async t => {
   const { createServer } = await import("node:http");
   const { once } = await import("node:events");
