@@ -20,7 +20,7 @@ export function options(args, names) {
   return Object.fromEntries(flags);
 }
 
-function records(text) {
+export function records(text) {
   if (text.trimStart().startsWith("[")) return JSON.parse(text);
   return text.split(/\r?\n/).filter(line => line.trim()).map((line, i) => {
     try { return JSON.parse(line); } catch { throw new LocalError("Invalid JSON in record " + (i + 1) + "."); }
@@ -29,7 +29,7 @@ function records(text) {
 
 // A deliberately narrow chat subset. Never carry through transport headers or
 // arbitrary metadata. The resulting request/response pairs use ezswap's raw adapter.
-function normalize(row, index) {
+export function normalize(row, index) {
   if (!row || typeof row !== "object" || Array.isArray(row)) return { status: "unsupported" };
   const native = row.schema === "metergraph.replay-trace/v1";
   if (native) {

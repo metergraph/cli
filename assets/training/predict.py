@@ -70,6 +70,10 @@ def predict(folder, texts, base=None):
     for name, digest in meta["sha256"].items():
         if Path(name).name != name or hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
             raise ValueError("Invalid export checksum")
+    if meta["kind"] == "multilabel":
+        models = json.loads((folder / "models.json").read_text())
+        return [{name: probability(model, indices) >= 0.5 for name, model in models.items()}
+                for indices in map(features, texts)]
     if meta["kind"] == "classifier":
         model = json.loads((folder / "model.json").read_text())
         return [probability(model, features(text)) >= 0.5 for text in texts]
@@ -82,6 +86,21 @@ def predict(folder, texts, base=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--traces"]:
+        records = [json.loads(line) for line in sys.stdin if line.strip()]
+        inputs = [next(m["content"] for m in reversed(row["request"]["messages"])
+                       if m["role"] == "user").strip() for row in records]
+        folder = Path(__file__).resolve().parent
+        meta = json.loads((folder / "manifest.json").read_text())
+        if meta["kind"] not in ("classifier", "multilabel"):
+            raise ValueError("Use a classifier export for trace inference")
+        for row, result in zip(records, predict(folder, inputs)):
+            fields = result if isinstance(result, dict) else {meta["field"]: result}
+            request = dict(row["request"], model="local-classifier")
+            print(json.dumps({"id": row["id"], "model": request["model"], "request": request,
+                              "response": {"choices": [{"message": {"role": "assistant",
+                                           "content": json.dumps(fields)}, "finish_reason": "stop"}]}}))
+        sys.exit(0)
     values = json.load(sys.stdin)
     if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
         raise ValueError("Expected a JSON array of strings")

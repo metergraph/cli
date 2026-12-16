@@ -1,6 +1,6 @@
 {
   "name": "metergraph-cli",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Replay LLM traces, build local evals, train and export classifiers, and connect to MeterGraph.",
   "type": "module",
   "bin": {

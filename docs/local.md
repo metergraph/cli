@@ -1,5 +1,7 @@
 # Local evals, replay and training
 
+[Run a complete local benchmark with keyed labels and multi-label exports](local-workflow.md)
+
 [Back to MeterGraph CLI](../README.md)
 
 ## Try a local eval
@@ -84,7 +86,7 @@ Compare requires matching case IDs, baseline model and messages. It counts
 baseline disagreements in rule verdicts, failed checks and failed cases.
 Average cost and latency use only cases scored on all three arms. Missing
 prices stay unknown. Exit 22 signals incomplete coverage, including cases
-omitted by replay sampling. Choose an appropriate `--sample` before running
+omitted by replay sampling. Choose an appropriate `--per-part` (10 to 200) before running
 a larger map. These are case-level results, not full-agent task metrics.
 
 ### Supported input and privacy
