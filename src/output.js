@@ -666,7 +666,7 @@ export function helpText(topic, style = PLAIN, action = null, advanced = false) 
       "Review the requests and fill in expected values before running checks.",
       "Default split: validation. Exit 21: failed check. Exit 22: incomplete evidence.", ""].join("\n");
     return [summary, "", ...usage, "", ...(["record", "replay"].includes(topic)
-      ? ["Set METERGRAPH_EZSWAP to the absolute path of the official v0.4.0 executable.",
+      ? ["Without a bundled engine, set METERGRAPH_EZSWAP to the absolute path of the official v0.4.0 executable.",
         "Replay accepts --endpoint, --budget, --sample, --out, --html, --map, --yes and --json."]
       : ["Start with metergraph demo --out .", "Exit 21 means a failed check. Exit 22 means incomplete evidence."]), ""].join("\n");
   }

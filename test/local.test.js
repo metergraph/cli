@@ -141,6 +141,13 @@ test("versioned checks require reviewed labels and the correct input and split",
   const exportFile = (...flags) => run("eval","handoff","checks.json","--dataset","data","--input","run.json","--out","transfer.json",...flags);
   replay.private = "SENSITIVE_SENTINEL";
   await compare();
+  for (const flags of [["--constraint","positive-integer"], ["--portable","--constraint","nonempty"],
+    ["--portable","--constraint","PRIVATE"]]) assert.equal((await exportFile(...flags)).code, 2);
+  const strict = await run("eval","handoff","checks.json","--dataset","data","--input","run.json",
+    "--out","strict.json","--portable","--constraint","positive-integer");
+  assert.equal(strict.code, 0);
+  assert.deepEqual(parseJsonLine(strict.stdout).data.schemaScore, {pass:0,fail:1,unavailable:0});
+  assert.equal(parseJsonLine(strict.stdout).data.document.rule.constraint, "positive-integer");
   const exported = await exportFile("--portable");
   assert.equal(exported.code, 0);
   assert.deepEqual(parseJsonLine(exported.stdout).data.schemaScore, {pass:1,fail:0,unavailable:0});

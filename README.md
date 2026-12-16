@@ -220,14 +220,16 @@ version control only after reviewing it for sensitive data.
 
 Live recording, replay and rendering full reports use the official
 [ezswap 0.4.0 executable](https://github.com/metergraph/ezswap/releases/tag/v0.4.0).
-Extract the matching archive into a trusted directory and set
+Platform-specific preview packages include a private copy. For source builds,
+extract the matching archive into a trusted directory and set
 `METERGRAPH_EZSWAP` to the absolute executable path. The CLI verifies the
 platform digest and never searches PATH or downloads an executable.
 Existing ezswap installs and config files are unchanged. This integration
 ignores ezswap.yaml. Provide settings explicitly.
 
 ```sh
-export METERGRAPH_EZSWAP="$HOME/bin/ezswap"
+# Source builds only
+# export METERGRAPH_EZSWAP="$HOME/bin/ezswap"
 metergraph record --out recording --upstream https://api.openai.com
 # Point your app at the printed loopback URL. Stop recording with Ctrl-C.
 metergraph replay estimate recording/traces.jsonl --map --models openai/gpt-5-mini --no-price-lookup
@@ -588,3 +590,11 @@ Omit `--portable` for a snapshot alone. With it, a suite checking one common fie
 not transfer expected values or test semantic correctness. Review the proposed
 schema before adding it to Evals. Use a verified workload and review the estimate
 and content permissions before starting any hosted analysis.
+
+
+To check values as well as types, add one preset to the handoff command.
+Use `--portable --constraint positive-integer` for counts from 1 through
+9007199254740991, `unit-interval` for numbers from 0 through 1 inclusive,
+`nonempty` for strings with at least one character, or `must-be-true` for
+boolean success. A wrong but positive count still passes the first rule.
+Always compare the separate rule score to the original exact checks.

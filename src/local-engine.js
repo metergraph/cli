@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { statSync, readFileSync } from "node:fs";
@@ -43,7 +44,8 @@ function engineArgs(command, args, json) {
 export async function runEngine({ command, args, json }) {
   const argv = engineArgs(command, args, json);
   if (!argv) return invalid;
-  const path = process.env.METERGRAPH_EZSWAP;
+  const path = process.env.METERGRAPH_EZSWAP ?? fileURLToPath(
+    new URL(process.platform === "win32" ? "../engine/ezswap.exe" : "../engine/ezswap", import.meta.url));
   try {
     if (!path || !isAbsolute(path)) return unavailable;
     const stat = statSync(path);

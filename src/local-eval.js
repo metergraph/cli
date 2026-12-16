@@ -144,6 +144,13 @@ function compare(run, suite, candidate) {
       ...(excluded ? ["Incomplete evidence. Check sampling, failed calls and missing arms."] : [])].join("\n") };
 }
 
+const constraints = new Map([
+  ["positive-integer", ["number", v => Number.isSafeInteger(v) && v > 0]],
+  ["unit-interval", ["number", v => v >= 0 && v <= 1]],
+  ["nonempty", ["string", v => v.length > 0]],
+  ["must-be-true", ["boolean", v => v === true]],
+]);
+
 // A case-specific label is never a production-wide target. Test the proposed
 // schema on each selected candidate case before the user takes it to Evals.
 function scoreRule(run, suite, arm, rule) {
@@ -156,14 +163,15 @@ function scoreRule(run, suite, arm, rule) {
     let obj;
     try { obj = JSON.parse(row.output); } catch { /* invalid JSON fails the schema */ }
     const value = obj && Object.hasOwn(obj, rule.field) ? obj[rule.field] : undefined;
-    if (typeof value === rule.type && (rule.type !== "number" || Number.isFinite(value))) counts.pass++;
+    if (typeof value === rule.type && (rule.type !== "number" || Number.isFinite(value)) &&
+        (!rule.constraint || constraints.get(rule.constraint)[1](value))) counts.pass++;
     else counts.fail++;
   }
   return counts;
 }
 
 // Recompute from validated inputs. No user-provided strings enter this document.
-function handoff(run, suite, arm, out, portable) {
+function handoff(run, suite, arm, out, portable, constraint) {
   if (!out || suite.version !== 2) throw new LocalError("Use a reviewed dataset, replay and --out FILE.");
   const { data } = compare(run, suite, arm);
   const [base, , candidate] = data.perPairedCase;
@@ -173,6 +181,7 @@ function handoff(run, suite, arm, out, portable) {
     return Number.isSafeInteger(percent) && percent >= -100 && percent <= 100000 ? percent : null;
   }
   let rule = null;
+  if (constraint !== undefined && !portable) throw new LocalError("Use --constraint with --portable.");
   if (portable) {
     const { field, expected } = suite.checks[0];
     if (!["quantity", "label", "category", "status", "score", "answer", "success"].includes(field) ||
@@ -180,6 +189,12 @@ function handoff(run, suite, arm, out, portable) {
       throw new LocalError("No single supported field and type. Omit --portable to export counts and recreate the check manually.");
     }
     rule = { field, type: typeof expected };
+    if (constraint !== undefined) {
+      if (constraints.get(constraint)?.[0] !== rule.type) {
+        throw new LocalError("Choose a constraint matching the field type. See metergraph eval --help.");
+      }
+      rule.constraint = constraint;
+    }
   }
   const document = { version: 1, source: "local", paired: data.paired, excluded: data.excluded,
     disagreements: data.baselineDisagreements, failed: data.perPairedCase.map(m => m.failedCases),
@@ -191,7 +206,8 @@ function handoff(run, suite, arm, out, portable) {
   }
   return { outcome: "ok", data: { document, schemaScore }, message: [
     "Local comparison only. Nothing uploaded. Exact labels stay local.",
-    preview, rule ? "Optional production check: require this JSON field and type, regardless of value." : "No runnable check included.",
+    preview, constraint ? "Optional production check: require " + rule.field + " to satisfy " + constraint + "." :
+      rule ? "Optional production check: require this JSON field and type, regardless of value." : "No runnable check included.",
     ...(schemaScore ? ["Local candidate under the optional rule: " + schemaScore.pass + " passed, " +
       schemaScore.fail + " failed, " + schemaScore.unavailable + " unavailable."] : []),
     "Review this file at https://app.metergraph.dev/?cli=import-v1&entry=terminal",
@@ -228,11 +244,12 @@ export function localEval({ command, args }) {
     const [action, file, ...flags] = args;
     if (action === "create") return createSuite(file, flags);
     if (!["run", "compare", "handoff"].includes(action) || !file || file.startsWith("-")) throw Error();
-    let input, arm, dir, out, portable;
+    let input, arm, dir, out, portable, constraint;
     while (flags.length) {
       const key = flags.shift();
       if (action === "handoff" && key === "--out" && !out && flags.length) out = flags.shift();
       else if (action === "handoff" && key === "--portable" && !portable) portable = true;
+      else if (action === "handoff" && key === "--constraint" && constraint === undefined && flags.length) constraint = flags.shift();
       else if (key === "--sample" && !input) input = sample;
       else if (key === "--input" && !input && flags.length) input = flags.shift();
       else if (key === "--dataset" && !dir && flags.length) dir = flags.shift();
@@ -249,7 +266,7 @@ export function localEval({ command, args }) {
     const suite = read(file);
     if (suite.version === 2 && !dir) throw new LocalError("Pass --dataset DIR to verify this suite against its source.");
     const run = dir ? boundRun(dir, suite, input) : read(input);
-    if (action === "handoff") return handoff(run, suite, arm, out, portable);
+    if (action === "handoff") return handoff(run, suite, arm, out, portable, constraint);
     if (action === "compare") return compare(run, suite, arm);
     const data = evaluate(run, suite, arm);
     data.counts = { pass: 0, fail: 0, unavailable: 0 };
