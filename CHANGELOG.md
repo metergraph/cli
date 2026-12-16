@@ -3,6 +3,14 @@
 `metergraph-cli` is published on npm. Preview versions use the `next` dist-tag;
 `latest` tracks stable releases.
 
+## 0.4.0
+
+- Build labeled examples from a local Git checkout and a GitHub PR export. Capture responses from an installed Ollama model with explicit approval.
+- Import keyed labels, compare recordings and inspect regressions. Check per-field recall, precision and missed positives in CI.
+- Set replay coverage with `--per-part` and inspect latency percentiles and exclusions.
+- Train and export multiple boolean classifiers together. Run the exported predictor with standard Python.
+- Check custom JSON field types locally with a reviewed schema. Supply independent labels to test correctness.
+
 ## 0.3.0
 
 - Run a saved eval without an account, build reviewed datasets from trace exports and compare candidate and baseline answers.
