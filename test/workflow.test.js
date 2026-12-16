@@ -57,6 +57,12 @@ test("join, inspect, gate, compare, export and score a multi-label task", async 
   assert.equal(result.differences.length,30);
   write("second",good.slice(1));
   assert.equal((await run(compare,22)).excluded,1);
+  writeFileSync(join(cwd,"second"),"[]");
+  const absent = await run([...compare,"--min-recall","bill=0.9"],22);
+  assert.equal(absent.paired,0);
+  assert.equal(absent.excluded,30);
+  assert.equal(absent.perPairedCase[1].fields[0].recall,null);
+  await run([...compare,"--min-recall","unknown=0.9"],2);
   good[0].request.temperature=1;
   write("second",good);await run(compare,2);
   const cases = rows.map(r=>({id:r.id,model:"one",messages:r.request.messages}));

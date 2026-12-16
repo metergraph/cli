@@ -29,12 +29,13 @@ export function describeBinary(m) {
 export function summarize(suite, checks, details, include = () => true) {
   const byField = new Map(), cases = new Map();
   suite.checks.forEach(({caseId,field,expected},i) => {
+    // Gate names come from the suite even if every response is missing.
+    if (typeof expected === "boolean" && !byField.has(field)) byField.set(field, []);
     if (!include(caseId)) return;
     const c = checks[i];
     if (!cases.has(caseId)) cases.set(caseId, "pass");
     if (c.verdict === "unavailable" || c.verdict === "fail" && cases.get(caseId) === "pass") cases.set(caseId,c.verdict);
     if (typeof expected !== "boolean") return;
-    if (!byField.has(field)) byField.set(field,[]);
     byField.get(field).push([expected,c.actual,c.verdict === "unavailable"]);
   });
   const counts = { pass:0, fail:0, unavailable:0 };
