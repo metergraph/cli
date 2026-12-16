@@ -255,8 +255,10 @@ metergraph eval handoff checks.json --dataset orders --input run.json --out comp
 
 Review the file locally. It holds paired and excluded counts, baseline disagreements,
 failed cases by arm and rounded cost and latency changes versus the first baseline.
-No upload happens. On a deployment with CLI imports enabled, open the printed link, select the file, sign in or sign up, confirm
-the workspace and save. Identical summaries share a snapshot in that workspace.
+Creating the file does not upload it. The printed link opens MeterGraph.
+If you see only sign-in or no import option, keep the file locally and continue
+running checks in CI. On deployments with CLI imports enabled, select the file,
+review its contents, confirm the workspace and save. Identical summaries share a snapshot in that workspace.
 
 Omit `--portable` for a snapshot alone. With it, a suite checking one common field
 (quantity, label, category, status, score, answer or success) with one JSON type

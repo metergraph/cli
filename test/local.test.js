@@ -16,6 +16,8 @@ test("offline sample saves once, repeats and separates quality from variation", 
   const run = args => runCli(args, { cwd, offline: true });
   const demo = await run(["demo", "--out", "."]);
   assert.equal(demo.code, 0);
+  assert.match(demo.stdout, /Sign in or create a MeterGraph workspace: https:\/\/app\.metergraph\.dev\/\?cli=sample-v1&entry=terminal/);
+  assert.doesNotMatch(demo.stdout, /Review call-0003/);
   assert.match(demo.stdout, /9\/20.*1\/20/);
   assert.match(demo.stdout, /2\/20.*3\/20/);
   const suite = join(cwd, "quantity.json");

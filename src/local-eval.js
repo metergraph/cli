@@ -211,7 +211,8 @@ function handoff(run, suite, arm, out, portable, constraint) {
       rule ? "Optional production check: require this JSON field and type, regardless of value." : "No runnable check included.",
     ...(schemaScore ? ["Local candidate under the optional rule: " + schemaScore.pass + " passed, " +
       schemaScore.fail + " failed, " + schemaScore.unavailable + " unavailable."] : []),
-    "Review this file at https://app.metergraph.dev/?cli=import-v1&entry=terminal",
+    "Keep the file locally. Import requires a workspace with CLI imports enabled.",
+    "Open MeterGraph: https://app.metergraph.dev/?cli=import-v1&entry=terminal",
   ].join("\n") };
 }
 
@@ -240,7 +241,7 @@ export function localEval({ command, args }) {
           args.length ? "Saved quantity.json. Run from that directory:" : "Save the editable check: metergraph demo --out .",
           "  metergraph eval run quantity.json --sample --arm floor_a1",
           "  metergraph eval run quantity.json --sample --arm t1",
-          "Review call-0003 in MeterGraph: https://app.metergraph.dev/?cli=sample-v1&entry=terminal"].join("\n") };
+          "Sign in or create a MeterGraph workspace: https://app.metergraph.dev/?cli=sample-v1&entry=terminal"].join("\n") };
     }
     const [action, file, ...flags] = args;
     if (action === "create") return createSuite(file, flags);
