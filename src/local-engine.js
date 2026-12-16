@@ -24,7 +24,7 @@ function engineArgs(command, args, json) {
   if (action !== "record" && (!rest[0] || rest[0].startsWith("-"))) return null;
   const flags = new Set();
   const options = action === "record" ? ["--out", "--upstream", "--port"] :
-    ["--models", "--endpoint", "--floor-endpoint", "--budget", "--sample", "--out", "--html", "--adapter"];
+    ["--models", "--endpoint", "--floor-endpoint", "--budget", "--sample", "--per-part", "--concurrency", "--out", "--html", "--adapter"];
   for (let i = action === "record" ? 0 : 1; i < rest.length; i++) {
     const key = rest[i];
     if (flags.has(key)) return null;
@@ -32,6 +32,8 @@ function engineArgs(command, args, json) {
     if (action !== "record" && ["--yes", "--map", "--no-price-lookup"].includes(key)) continue;
     if (!options.includes(key) || !rest[++i] || rest[i].startsWith("-")) return null;
   }
+  const map = action === "map" || (action === "estimate" && flags.has("--map"));
+  if (map && flags.has("--sample") || !map && flags.has("--per-part")) return null;
   if (["run", "map", "estimate"].includes(action)) {
     if (!flags.has("--models")) return null;
     rest.push("--no-config"); // A checkout cannot silently select an endpoint.
@@ -48,7 +50,8 @@ function enginePath(root, exe) {
 
 export async function runEngine({ command, args, json }) {
   const argv = engineArgs(command, args, json);
-  if (!argv) return invalid;
+  if (!argv) return args.includes("--sample") || args.includes("--per-part") ?
+    { ...invalid, message: "Use --per-part 10..200 with replay map or estimate --map. Use --sample with replay run." } : invalid;
   const exe = process.platform === "win32" ? "ezswap.exe" : "ezswap";
   const root = new URL("../engine/", import.meta.url);
   const path = process.env.METERGRAPH_EZSWAP ?? fileURLToPath(new URL(

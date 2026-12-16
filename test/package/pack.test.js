@@ -73,6 +73,9 @@ const EXPECTED_FILES = [
   "src/experiments.js",
   "src/http.js",
   "src/local-dataset.js",
+  "src/local-capture.js",
+  "src/local-reference.js",
+  "src/local-metrics.js",
   "src/local-files.js",
   "src/local-engine.js",
   "src/local-eval.js",
@@ -576,7 +579,7 @@ test("installed CLI records, replays and scores against a loopback provider", {
   }
   assert.ok(url, "recorder did not start");
   recorder.stdout.resume();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 40; i++) {
     const response = await fetch(url + "/chat/completions", { method: "POST",
       headers: { "content-type": "application/json", "X-Ezswap-Part": "orders" },
       body: JSON.stringify({ model: "gpt-4o-mini", response_format: { type: "json_object" },
@@ -588,7 +591,7 @@ test("installed CLI records, replays and scores against a loopback provider", {
   recorder.kill("SIGINT");
   assert.equal((await stopped)[0], 0);
   const preview = await local(["dataset", "preview", "capture/traces.jsonl"]);
-  assert.equal(parseJsonLine(preview.stdout).data.counts.eligible, 12);
+  assert.equal(parseJsonLine(preview.stdout).data.counts.eligible, 40);
   check(await local(["dataset", "build", "capture/traces.jsonl", "--rows", "all", "--out", "frozen"]), "build");
   check(await local(["dataset", "verify", "frozen"]), "verify");
   check(await local(["eval", "create", "frozen", "--field", "quantity", "--out", "checks.json", "--split", "all"]), "draft");
@@ -603,27 +606,29 @@ test("installed CLI records, replays and scores against a loopback provider", {
   writeFileSync(file, JSON.stringify(draft));
   check(await local(recorded), "recorded");
   const options = ["frozen/cases.jsonl", "--models", "openai/gpt-5-mini", "--endpoint", upstream + "/v1",
-    "--floor-endpoint", upstream + "/v1", "--no-price-lookup", "--budget", "1"];
-  check(await local(["replay", "estimate", ...options, "--map"]), "estimate");
+    "--per-part", "40", "--floor-endpoint", upstream + "/v1", "--no-price-lookup", "--budget", "1"];
+  const estimate = check(await local(["replay", "estimate", ...options, "--map"]), "estimate");
+  assert.equal(parseJsonLine(estimate.stdout).data.sampled, 40);
+  assert.equal((await local(["replay","map",...options,"--sample","40"])).code,2);
   assert.equal((await local(["replay", "map", ...options])).code, 19);
-  assert.equal(calls, 12);
+  assert.equal(calls, 40);
   const result = check(await local(["replay", "map", ...options, "--yes", "--out", "mapped"]), "map");
-  assert.equal(calls, 48);
+  assert.equal(calls, 160);
   const { runFile } = parseJsonLine(result.stdout).data;
   check(await local(["replay", "report", runFile, "--map", "--html", "result.html"]), "report");
   assert.ok(existsSync(path.join(projectDir, "result.html")));
   const cases = JSON.parse(readFileSync(runFile, "utf8")).cases;
-  assert.equal(cases.length, 12);
+  assert.equal(cases.length, 40);
   const comparison = await local(["eval", "compare", "checks.json", "--dataset", "frozen", "--input", runFile]);
   assert.equal(comparison.code, 21);
   const summary = parseJsonLine(comparison.stdout).data;
-  assert.equal(summary.paired, 12);
+  assert.equal(summary.paired, 40);
   assert.equal(summary.excluded, 0);
-  assert.deepEqual(summary.perPairedCase.map(m => m.failedCases), [0, 0, 12]);
+  assert.deepEqual(summary.perPairedCase.map(m => m.failedCases), [0, 0, 40]);
   for (const [arm, code] of [["floor_a1", 0], ["floor_a2", 0], ["t1", 21]]) {
     const r = await local([...recorded, "--input", runFile, "--arm", arm]);
     assert.equal(r.code, code);
-    assert.equal(parseJsonLine(r.stdout).data.checks.length, 12);
+    assert.equal(parseJsonLine(r.stdout).data.checks.length, 40);
   }
-  assert.equal(calls, 48);
+  assert.equal(calls, 160);
 });

@@ -1,3 +1,4 @@
+import { binary, describeBinary } from "./local-metrics.js";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, lstatSync } from "node:fs";
@@ -9,12 +10,13 @@ import { read, save, limit } from "./local-files.js";
 
 const scripts = fileURLToPath(new URL("../assets/training/", import.meta.url));
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
-const files = { classifier: ["model.json"], lora: ["adapter_config.json", "adapter_model.safetensors"] };
+const files = { multilabel: ["models.json"], classifier: ["model.json"], lora: ["adapter_config.json", "adapter_model.safetensors"] };
 const fail = message => { throw new LocalError(message); };
 
-function examples(dir, labels) {
+function examples(dir, labels, target) {
   const { rows, manifest, revision } = loadDataset(dir);
   const suite = read(labels);
+  if (target && Array.isArray(suite.checks)) suite.checks = suite.checks.filter(c => c.field === target);
   if (suite.version !== 2 || suite.dataset !== revision || suite.split !== "all" ||
       !Array.isArray(suite.checks) || suite.checks.length !== rows.length) {
     fail("Create one check per case with eval create DIR --split all. Verify the dataset revision.");
@@ -107,7 +109,9 @@ function exportModel(dir, out) {
   if (meta.kind === "lora") contents["requirements.txt"] = member(scripts, "requirements.txt");
   contents["LICENSE"] = readFileSync(new URL("../LICENSE", import.meta.url));
   const cmd = meta.kind === "lora" ? "python -I predict.py /path/to/pinned/base" : "python3 -I -S predict.py";
-  contents["README.md"] = "# Local binary classifier\n\nTarget field: " + meta.field +
+  contents["README.md"] = meta.kind === "multilabel" ?
+    "# Local multi-label classifier\n\nPipe a JSON array of strings to python3 -I -S predict.py for one boolean object per input. Use --traces with chat JSONL to emit candidate records. Keep those records private.\n" :
+    "# Local binary classifier\n\nTarget field: " + meta.field +
     "\n\nFrom this directory pipe a JSON array of final user messages into " + cmd +
     ". Output is an array of booleans in input order. Review the manifest and model before deployment.\n" +
     (meta.kind === "lora" ? "Install requirements.txt separately. This PEFT adapter requires the exact base named in manifest.json. Only yes/no next-token logits are compared. Base weights are not bundled.\n" : "");
@@ -116,18 +120,50 @@ function exportModel(dir, out) {
     message: "Exported " + meta.kind + ". From the export directory, pipe a JSON array of strings into " + cmd };
 }
 
+async function trainMany(opts, dry) {
+  const suite = read(opts["--labels"]);
+  const fields = [...new Set(suite.checks.map(c => c.field))];
+  if (!fields.length || fields.length > 32 || suite.checks.length > 1000) fail("Use up to 32 fields and 1000 total checks.");
+  const models = new Map(), reports = [], lines = [];
+  const temp = mkdtempSync(join(tmpdir(),"local-bundle-"));
+  try {
+    for (const field of fields) {
+      if (typeof field !== "string" || !/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(field)) fail("Review the boolean field names.");
+      const out = join(temp,String(reports.length));
+      const args = ["--dataset",opts["--dataset"],"--labels",opts["--labels"],"--field",field,
+        "--python",opts["--python"] ?? "/usr/bin/python3",...(dry ? ["--dry-run"] : ["--approve","--out",out])];
+      const r = await train("classifier",args);
+      reports.push(r.data);
+      if (!dry) models.set(field, read(join(out,"model.json")));
+      lines.push(field + "   " + r.message.split("\nExport with")[0]);
+    }
+    const meta = {format:"local-model/v1",kind:"multilabel",fields,reports,
+      datasetRevision:reports[0].datasetRevision,labels:sha(JSON.stringify(suite))};
+    if (!dry) writeBundle(opts["--out"], meta, {"models.json":JSON.stringify(Object.fromEntries(models))});
+    return {outcome:"ok",data:{...meta,dryRun:dry},message:lines.join("\n")};
+  } finally {
+    rmSync(temp,{recursive:true,force:true});
+  }
+}
+
 async function train(kind, flags) {
-  if (!Object.hasOwn(files, kind)) fail("Choose classifier or lora.");
+  if (!["classifier","lora"].includes(kind)) fail("Choose classifier or lora.");
   const switches = flags.filter(x => ["--approve", "--dry-run"].includes(x));
   if (switches.length !== 1) fail("Choose --dry-run to inspect or --approve to confirm rights to train on this dataset locally.");
   const dry = switches[0] === "--dry-run";
-  const opts = options(flags.filter(x => x !== switches[0]), ["--dataset", "--labels", "--python", "--out", "--base"]);
+  const multi = flags.includes("--multi");
+  if (multi) flags.splice(flags.indexOf("--multi"),1);
+  const opts = options(flags.filter(x => x !== switches[0]), ["--dataset", "--labels", "--python", "--out", "--base", "--field"]);
   const python = opts["--python"] ?? "/usr/bin/python3";
   if (!isAbsolute(python) || !opts["--dataset"] || !opts["--labels"] || (!dry && !opts["--out"])) {
     fail("Specify --dataset DIR --labels FILE, an absolute Python path and --out NEW_DIR for training.");
   }
   if (!dry && existsSync(opts["--out"])) fail("Training output already exists. Choose a new directory.");
-  const { field, split, excluded, revision, labels } = examples(opts["--dataset"], opts["--labels"]);
+  if (multi) {
+    if (kind !== "classifier" || opts["--field"] || opts["--base"]) fail("Use --multi with classifier only, without --field or --base.");
+    return trainMany(opts,dry);
+  }
+  const { field, split, excluded, revision, labels } = examples(opts["--dataset"], opts["--labels"],opts["--field"]);
   if (kind === "lora" && (!opts["--base"] || totalmem() < 4 * 1024 ** 3 || split.train.length > 200)) {
     fail("LoRA requires --base DIR, at least 4 GiB of host RAM and at most 200 training examples.");
   }
@@ -153,9 +189,11 @@ async function train(kind, flags) {
       const rows = split[group];
       const correct = rows.filter((r,i) => predictions[offset+i] === r[1]).length;
       const baseline = rows.filter(r => r[1] === majority).length;
-      meta.evaluation[group] = { correct, baseline, total: rows.length, beatsBaseline: correct > baseline };
+      const metrics = binary(rows.map((r,i) => [r[1], predictions[offset+i]]));
+      meta.evaluation[group] = { correct, baseline, total: rows.length, beatsBaseline: correct > baseline, ...metrics };
+
       lines.push(group + " " + correct + "/" + rows.length + "   majority " + baseline + "/" + rows.length +
-        (correct <= baseline ? "   No improvement" : ""));
+        (correct <= baseline ? "   No improvement" : ""),describeBinary(metrics));
       offset += rows.length;
     }
     writeBundle(opts["--out"], meta, Object.fromEntries(files[kind].map(name => [name, member(cache, name)])));
