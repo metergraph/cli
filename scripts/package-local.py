@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.3.0-rc.1"
+VERSION = "0.3.0-rc.2"
 CHECKSUMS = "5edabe7ff1c0eff2e892886245d6d55d3e9aa2f47677dcd4eac247cab9dd2ba4"
 
 

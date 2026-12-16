@@ -55,6 +55,18 @@ jobs:
       - name: Unit and subprocess tests
         run: npm test
 
+      - name: Set up Python for the classifier example
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Run offline examples
+        run: |
+          npm run demo
+          node examples/run.mjs orders
+          node examples/run.mjs routing
+          node examples/run.mjs billing
+
       - name: Packed install smoke test
         run: npm run test:package
 

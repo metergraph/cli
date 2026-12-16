@@ -1,0 +1,7 @@
+{"field":"team","cases":[
+  ["My card was charged twice.","billing","billing"],
+  ["How do I rotate an API key?","support","support"],
+  ["Please refund the extra seat.","billing","sales"],
+  ["Can I get a quote for 60 users?","sales","sales"],
+  ["I lost access to my account.","support","support"]
+]}
