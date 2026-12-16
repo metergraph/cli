@@ -1,7 +1,7 @@
 {
   "name": "metergraph-cli",
-  "version": "0.2.8",
-  "description": "Metergraph command line tool with a read-only connection probe, a project skill installer, Metadata-only sign in and bounded workspace Metadata reads",
+  "version": "0.3.0",
+  "description": "Replay LLM traces, build local evals, train and export classifiers, and connect to MeterGraph.",
   "type": "module",
   "bin": {
     "metergraph": "bin/metergraph.js"
@@ -18,6 +18,10 @@
     "native/manifest.json",
     "native/README.md",
     "native/bin/*",
+    "engine/*/*",
+    "assets/local/support.json",
+    "assets/training/*.py",
+    "assets/training/requirements.txt",
     "assets/skill/SKILL.md",
     "assets/skill/manifest.json",
     "assets/skills/manifest.json",
@@ -28,7 +32,8 @@
   "scripts": {
     "build:native": "node native/build.mjs",
     "test": "node test/run-tests.js",
-    "test:package": "node test/run-tests.js package"
+    "test:package": "node test/run-tests.js package",
+    "demo": "node bin/metergraph.js demo"
   },
   "engines": {
     "node": ">=22"
@@ -47,7 +52,10 @@
     "metergraph",
     "cli",
     "llm",
-    "cost-tracking"
+    "cost-tracking",
+    "llm-evals",
+    "trace-replay",
+    "fine-tuning"
   ],
   "publishConfig": {
     "access": "public"

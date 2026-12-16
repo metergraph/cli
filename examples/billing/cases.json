@@ -1,0 +1,165 @@
+{
+  "field": "billing",
+  "cases": [
+    [
+      "Please check my invoice",
+      true,
+      false
+    ],
+    [
+      "What is this invoice fee",
+      true,
+      false
+    ],
+    [
+      "A refund is missing",
+      true,
+      false
+    ],
+    [
+      "My card was charged twice",
+      true,
+      false
+    ],
+    [
+      "Show the invoice balance",
+      true,
+      false
+    ],
+    [
+      "The monthly charge is wrong",
+      true,
+      false
+    ],
+    [
+      "Please issue a receipt",
+      true,
+      false
+    ],
+    [
+      "Missing invoice for May",
+      true,
+      false
+    ],
+    [
+      "Help with my payment",
+      true,
+      false
+    ],
+    [
+      "Update the billing contact",
+      true,
+      false
+    ],
+    [
+      "Can you cancel this charge",
+      true,
+      false
+    ],
+    [
+      "Where is the refund",
+      true,
+      false
+    ],
+    [
+      "Send me a paid invoice",
+      true,
+      false
+    ],
+    [
+      "The subscription price doubled",
+      true,
+      false
+    ],
+    [
+      "Reverse my payment",
+      true,
+      false
+    ],
+    [
+      "Explain a tax on the invoice",
+      true,
+      false
+    ],
+    [
+      "I cannot log in",
+      false,
+      false
+    ],
+    [
+      "Reset my password",
+      false,
+      false
+    ],
+    [
+      "My account is locked",
+      false,
+      false
+    ],
+    [
+      "Where can I change my avatar",
+      false,
+      false
+    ],
+    [
+      "The dashboard is blank",
+      false,
+      false
+    ],
+    [
+      "I lost my password",
+      false,
+      false
+    ],
+    [
+      "Login links expire",
+      false,
+      false
+    ],
+    [
+      "Help me log in",
+      false,
+      false
+    ],
+    [
+      "Can I invite a user",
+      false,
+      false
+    ],
+    [
+      "Change the workspace name",
+      false,
+      false
+    ],
+    [
+      "I cannot see my settings",
+      false,
+      false
+    ],
+    [
+      "Fix my password reset link",
+      false,
+      false
+    ],
+    [
+      "Unlock my account",
+      false,
+      false
+    ],
+    [
+      "The login screen freezes",
+      false,
+      false
+    ],
+    [
+      "How can I log in",
+      false,
+      false
+    ],
+    [
+      "The dashboard cannot load",
+      false,
+      false
+    ]
+  ]
+}

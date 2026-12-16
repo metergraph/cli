@@ -1386,7 +1386,7 @@ therefore exits within seconds with the URL:
 Usernames, passwords, paths, queries and fragments are rejected before any request is
 made. Invalid values and unknown arguments are not printed back, because a mistyped
 argument can contain a credential. An accepted origin is printed in the output and sent
-to the network, so do not put secrets in a hostname. See [Security](../README.md#security-and-privacy).
+to the network, so do not put secrets in a hostname. See [Security](workspace.md#security-and-privacy).
 
 ## Deployment profiles
 

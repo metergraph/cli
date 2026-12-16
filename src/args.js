@@ -1,3 +1,4 @@
+import { LOCAL } from "./local-help.js";
 import { parsePricing, PRICING_ACTIONS, PRICING_OPTIONS } from "./pricing-args.js";
 import { parseRepository } from "./repository-identity.js";
 import {
@@ -47,7 +48,7 @@ import { TOOL_ARGS_MAX_BYTES, TOOL_NAME } from "./tools.js";
 
 export const READ_COMMANDS = Object.freeze(["status", "context", "capabilities", "usage", "routes", "traces"]);
 const COMMANDS = new Set(["pricing", "doctor", "help", "skill", "skills", "login", "logout", "setup", "verify", "experiments", "tools", ...READ_COMMANDS]);
-const HELP_TOPICS = new Set(["agents", "exit-codes", "pricing", "doctor", "skill", "skills", "login", "logout", "setup", "verify", "experiments", "tools", ...READ_COMMANDS]);
+const HELP_TOPICS = new Set([...Object.keys(LOCAL), "agents", "exit-codes", "pricing", "doctor", "skill", "skills", "login", "logout", "setup", "verify", "experiments", "tools", ...READ_COMMANDS]);
 export const TOOLS_ACTIONS = Object.freeze(["list", "call"]);
 // The roles login asks for: Metadata, or Debug, to which --allow-* adds the
 // workflow permissions a workspace owner approves. Replay is never asked for.
@@ -182,6 +183,13 @@ export function parseArgs(argv) {
         message: 'Unknown help topic. Run "metergraph --help" for commands.' };
     }
     return { ok: true, command: "help", topic, ...(action ? { action } : {}), ...(argv.includes("--advanced") ? { advanced: true } : {}), json };
+  }
+
+  const [local, ...args] = argv.filter(arg => arg !== "--json");
+  if (Object.hasOwn(LOCAL, local)) {
+    if (argv.length > args.length + 2) return { ok: false, json, command: local, outcome: "invalid_input",
+      code: "duplicate_flag", message: "Use --json only once." };
+    return { ok: true, local: true, command: local, json, args };
   }
 
   let command = null;
