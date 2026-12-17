@@ -1,3 +1,7 @@
+export function transitionFor(before, after) {
+  return before ? (after ? "stablePass" : "regressions") : (after ? "fixes" : "persistent");
+}
+
 export function percentiles(values) {
   const a = values.filter(v => Number.isFinite(v) && v >= 0).sort((x,y) => x-y);
   const mid = Math.floor(a.length / 2);

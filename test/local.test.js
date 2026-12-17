@@ -61,7 +61,7 @@ test("do not run arbitrary commands or trust an unverified engine", async t => {
   writeFileSync(file, "not an executable");
   const env = { METERGRAPH_EZSWAP: file };
   for (const [args, code] of [[["report","file"],6], [["rerun","--","anything"],2], [["run","file","--yes"],2]]) {
-    const result = await runCli(["replay", ...args, "--json"], { cwd, env, offline:true });
+    const result = await runCli(["--json","replay", ...args], { cwd, env, offline:true });
     assert.equal(result.code, code);
     assert.equal(parseJsonLine(result.stdout).exit_code, code);
   }

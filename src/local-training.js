@@ -15,6 +15,7 @@ const fail = message => { throw new LocalError(message); };
 
 function examples(dir, labels, target) {
   const { rows, manifest, revision } = loadDataset(dir);
+  if (manifest.purpose === "failure-eval") fail("Failure reports are evaluation-only. Train on reviewed pre-action examples.");
   const suite = read(labels);
   if (target && Array.isArray(suite.checks)) suite.checks = suite.checks.filter(c => c.field === target);
   if (suite.version !== 2 || suite.dataset !== revision || suite.split !== "all" ||

@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, statSync, readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
+import { agentPlan, engineSummary } from "./local-execution.js";
 
 // SHA-256 of executables extracted from the verified ezswap v0.4.0 archives.
 const pins = {
@@ -49,7 +50,13 @@ function enginePath(root, exe) {
 }
 
 export async function runEngine({ command, args, json }) {
-  const argv = engineArgs(command, args, json);
+  let plan;
+  if (command === "replay" && ["rerun","judge"].includes(args[0])) {
+    try { plan = agentPlan(args); } catch { return invalid; }
+    if (plan.preview) return plan.preview;
+    json = true;
+  }
+  const argv = plan?.argv ?? engineArgs(command, args, json);
   if (!argv) return args.includes("--sample") || args.includes("--per-part") ?
     { ...invalid, message: "Use --per-part 10..200 with replay map or estimate --map. Use --sample with replay run." } : invalid;
   const exe = process.platform === "win32" ? "ezswap.exe" : "ezswap";
@@ -65,14 +72,20 @@ export async function runEngine({ command, args, json }) {
 
   const env = { DO_NOT_TRACK: "1", EZSWAP_TELEMETRY: "0" };
   const allowed = ["SystemRoot", "TERM", "NO_COLOR", "LANG", "EZSWAP_NO_PRICE_LOOKUP"];
+  if (plan) {
+    if (argv[0] === "judge") allowed.push("AI_GATEWAY_API_KEY");
+    else allowed.push("PATH", "TMPDIR");
+  }
   if (["map", "run"].includes(argv[0])) {
     allowed.push("OPENAI_API_KEY", "OPENROUTER_API_KEY", "AI_GATEWAY_API_KEY", "LITELLM_API_KEY", "LITELLM_BASE_URL");
   }
   for (const key of allowed) if (process.env[key]) env[key] = process.env[key];
+  if (plan) env.EZSWAP_NO_PRICE_LOOKUP = "1";
   return new Promise(resolve => {
     const child = spawn(path, argv, { env, stdio: json ? ["ignore", "pipe", "ignore"] : "inherit" });
-    const stop = () => child.kill("SIGINT");
-    const terminate = () => child.kill("SIGTERM");
+    let interrupted = false;
+    const stop = () => { interrupted = true; child.kill("SIGINT"); };
+    const terminate = () => { interrupted = true; child.kill("SIGTERM"); };
     process.on("SIGINT", stop);
     process.on("SIGTERM", terminate);
     let failed = false, size = 0;
@@ -87,9 +100,12 @@ export async function runEngine({ command, args, json }) {
       process.off("SIGINT", stop);
       process.off("SIGTERM", terminate);
       if (failed) return resolve(unavailable);
-      if (signal || size > 32 * 1024 * 1024) return resolve({ outcome: "cancelled", reason: "interrupted", message: "Engine interrupted." });
+      // SIGINT finishes a recording normally. The rerun engine may return
+      // a partial report when interrupted, even with a zero exit status.
+      if ((interrupted && plan) || signal || size > 32 * 1024 * 1024) return resolve({ outcome: "cancelled", reason: "interrupted", message: "Engine interrupted." });
       if (code === 2) return resolve(invalid);
-      if (code === 4) return resolve({ outcome: "refused", reason: "replay_refused", message: "Replay refused. Check budget and spend approval." });
+      if (code === 4) return resolve({ outcome: "refused", reason: "replay_refused", message: argv[0] === "judge"
+        ? "Judge refused. Check AI_GATEWAY_API_KEY." : "Replay refused. Check budget and spend approval." });
       if (code === 130 || code === 143) return resolve({ outcome: "cancelled", reason: "interrupted", message: "Replay interrupted." });
       if (code !== 0) return resolve({ outcome: "internal_error", reason: "engine_failed",
         message: "Replay engine exited with code " + code + ". Review local output before retrying." });
@@ -97,6 +113,7 @@ export async function runEngine({ command, args, json }) {
       try {
         const data = JSON.parse(Buffer.concat(chunks).toString());
         if (!data.ok || data.command !== argv[0]) throw Error();
+        if (plan) return resolve(engineSummary(plan, data));
         resolve({ outcome: "ok", data });
       } catch { resolve({ outcome: "internal_error", reason: "engine_response", message: "Invalid engine response." }); }
     });

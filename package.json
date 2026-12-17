@@ -1,16 +1,19 @@
 {
   "name": "metergraph-cli",
-  "version": "0.4.0",
-  "description": "Replay LLM traces, build local evals, train and export classifiers, and connect to MeterGraph.",
+  "version": "0.5.0",
+  "description": "Analyze agent failures, replay traces, build local evals and compare recovery strategies.",
   "type": "module",
   "bin": {
     "metergraph": "bin/metergraph.js"
   },
   "exports": {
+    "./executions": "./src/executions.js",
     "./package.json": "./package.json"
   },
   "files": [
     "bin/metergraph.js",
+    "docs/analysis.md",
+    "examples/recover-order.mjs",
     "src/*.js",
     "native/anchored-fs.c",
     "native/build.mjs",

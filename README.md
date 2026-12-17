@@ -1,19 +1,30 @@
 ![MeterGraph CLI](docs/media/banner.png)
 
-# find the intelligence hiding in your traces
+# Turn failed agent calls into regression tests
 
-Replay LLM traces, turn mistakes into tests and train a small model you can run outside MeterGraph. Start with saved responses on your machine. No account or API key required.
+Inspect recorded tool calls, find repeated mistakes and check whether a retry fixed the problem. The sample runs locally without an account, API key or model download.
 
 [![npm](https://img.shields.io/npm/v/metergraph-cli?label=npm)](https://www.npmjs.com/package/metergraph-cli)
 [![CI](https://github.com/metergraph/cli/actions/workflows/ci.yml/badge.svg)](https://github.com/metergraph/cli/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/metergraph/cli/blob/main/LICENSE)
 
-## Run your first eval
+## Inspect a failed booking
 
-With Node.js 22 or newer, run
+On macOS or Linux with Node.js 22 or newer, run this in an empty directory.
 
 ```sh
-npx --yes metergraph-cli@0.4.0 demo
+npx --yes metergraph-cli@0.5.0 analyze --sample --out booking.json
+npx --yes metergraph-cli@0.5.0 analyze show booking.json --task order-17
+```
+
+The agent submits a quantity of zero twice. The third call succeeds. Did it book the two items the customer requested?
+
+[Turn the second failure into a regression test](docs/analysis.md#turn-a-finding-into-an-eval) and compare the next call against the expected quantity. Checking the argument alone cannot confirm a reservation. To check the outcome, [run a separate recovery experiment](docs/analysis.md#test-a-recovery-strategy) with a reviewed local runner.
+
+## Compare saved model responses
+
+```sh
+npx --yes metergraph-cli@0.5.0 demo
 ```
 
 ![Edited terminal demo showing two baseline passes and one candidate failure on a synthetic order](docs/media/demo.gif)
@@ -24,7 +35,7 @@ The customer ordered **5** items. Both baseline runs returned 5. The cheaper can
 
 ### Install
 
-Run `npm install -g metergraph-cli@0.4.0` for the `metergraph` command. The npm package includes ezswap 0.4.0. From a source checkout, use `npm run demo` or replace `metergraph` with `node bin/metergraph.js`.
+Run `npm install -g metergraph-cli@0.5.0` for the `metergraph` command. The npm package includes ezswap 0.4.0. From a source checkout, use `npm run demo` or replace `metergraph` with `node bin/metergraph.js`.
 
 [Run the full local workflow](docs/local-workflow.md) to join labels, compare model responses, set recall gates and export a multi-label classifier.
 
@@ -110,7 +121,7 @@ npx --yes metergraph-cli@latest traces --limit 20   # one page of trace metadata
 ```
 
 To install it globally instead, run `npm install -g metergraph-cli@latest`. The command is
-`metergraph`. Pin an exact version, such as `metergraph-cli@0.4.0`, when a
+`metergraph`. Pin an exact version, such as `metergraph-cli@0.5.0`, when a
 script must not change with the `latest` tag. Previews use the `next` tag.
 
 ## Command reference

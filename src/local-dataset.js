@@ -101,7 +101,7 @@ export function normalize(row, index) {
 
 // Union before deduplication so a duplicate joining two traces cannot leak
 // related examples into a different split.
-function partition(rows) {
+function partition(rows, evaluation = false) {
   const parent = new Map();
   function root(key) {
     let node = key;
@@ -123,7 +123,10 @@ function partition(rows) {
   }
   const items = [...unique.values()];
   const groups = [...new Set(items.map(row => root(row.key)))].sort();
-  if (groups.length < 3) throw new LocalError("Select at least three independent input groups after deduplication.");
+  if (groups.length < 3) {
+    if (evaluation) return items.map(row => ({ ...row, group: root(row.key), split: "validation" }));
+    throw new LocalError("Select at least three independent input groups after deduplication.");
+  }
   const n = Math.max(1, Math.floor(groups.length / 5));
   const splits = new Map(groups.map((group, i) => [group, i < n ? "heldout" : i < 2 * n ? "validation" : "train"]));
   return items.map(row => ({ ...row, group: root(row.key), split: splits.get(root(row.key)) }));
@@ -155,7 +158,8 @@ export function loadDataset(dir) {
     inputs.add(key);
     ids.add(row.id);
   }
-  if (new Set(groups.values()).size !== 3) throw Error();
+  if (new Set(groups.values()).size !== 3 && !(manifest.purpose === "failure-eval" &&
+      groups.size < 3 && manifest.rows.every(r => r.split === "validation"))) throw Error();
   for (const split of ["train", "validation", "heldout"]) {
     const lines = rows.filter((_,i) => manifest.rows[i].split === split).map(row => JSON.stringify(row));
     if (readText(join(dir, split + ".jsonl")) !== lines.join("\n") + "\n") {
@@ -203,9 +207,20 @@ export function dataset(args) {
   }
   const selected = new Set(indices.map(Number));
   const items = partition(selection === "all" ? eligible : eligible.filter(row => selected.has(row.index)));
+  return writeDataset(items, hash(text), out);
+}
+
+export function failureDataset(rows, sourceHash, out) {
+  const items = partition(rows.map((row,i) => normalize(row, i+1)), true);
+  if (items.length !== rows.length) throw new LocalError("Duplicate failure cases.");
+  return writeDataset(items, sourceHash, out, "failure-eval");
+}
+
+function writeDataset(items, sourceHash, out, purpose) {
   const jsonl = items.map(row => JSON.stringify(row.item)).join("\n") + "\n";
   if (items.length > 1000 || Buffer.byteLength(jsonl) > limit) throw new LocalError("Select up to 1000 cases and 16 MiB.");
-  const manifest = manifestFor(items, hash(text), jsonl);
+  const manifest = manifestFor(items, sourceHash, jsonl);
+  if (purpose) manifest.purpose = purpose;
   try {
     mkdirSync(out, {mode: 0o700});
     save(join(out, "cases.jsonl"), jsonl);
