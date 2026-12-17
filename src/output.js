@@ -656,6 +656,9 @@ export function helpData(topic, action = null) {
 export function helpText(topic, style = PLAIN, action = null, advanced = false) {
   if (Object.hasOwn(LOCAL, topic)) {
     const [summary, ...usage] = LOCAL[topic];
+    if (topic === "analyze") return [summary, "", ...usage, "",
+      "Reports and exports stay local. Only an approved recover command runs your trusted executable.",
+      "Use a new report file. Use opaque IDs. See docs/analysis.md for formats.", ""].join("\n");
     if (topic === "train" || topic === "export") return [summary, "", ...usage, "",
       "Use eval create with --split all and review the boolean labels. Null labels are excluded.",
       "LoRA requires the pinned local base and Python dependencies. No hosted jobs are started.", ""].join("\n");

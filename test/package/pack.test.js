@@ -43,6 +43,8 @@ const EXPECTED_FILES = [
   "assets/skills/metergraph-report/SKILL.md",
   "assets/skills/metergraph-workloads/SKILL.md",
   "bin/metergraph.js",
+  "docs/analysis.md",
+  "examples/recover-order.mjs",
   "native/README.md",
   "native/anchored-fs.c",
   "native/build.mjs",
@@ -51,6 +53,14 @@ const EXPECTED_FILES = [
   "package.json",
   "src/action-help.js",
   "src/agent-key.js",
+  "src/analysis-compare.js",
+  "src/analysis-detect.js",
+  "src/analysis-export.js",
+  "src/analysis-input.js",
+  "src/analysis-report.js",
+  "src/analysis-recover.js",
+  "src/analysis-trial.js",
+  "src/analysis-tools.js",
   "src/anchored-fs.js",
   "src/approval-handoff.js",
   "src/args.js",
@@ -73,12 +83,15 @@ const EXPECTED_FILES = [
   "src/experiments.js",
   "src/http.js",
   "src/local-dataset.js",
+  "src/local-analysis.js",
+  "src/local-execution.js",
   "src/local-capture.js",
   "src/local-reference.js",
   "src/local-metrics.js",
   "src/local-files.js",
   "src/local-engine.js",
   "src/local-eval.js",
+  "src/executions.js",
   "src/local-help.js",
   "src/local-training.js",
   "src/origin.js",
@@ -248,6 +261,24 @@ test("npm exec runs the packed artifact from an empty directory", async () => {
   const parsed = parseJsonLine(result.stdout);
   assert.equal(parsed.command, "help");
   assert.equal(parsed.ok, true);
+});
+
+test("the packed CLI analyzes a booking and inspects its retries offline", async () => {
+  const root = path.join(projectDir, "node_modules", "metergraph-cli");
+  for (const file of ["docs/analysis.md", "examples/recover-order.mjs"]) {
+    assert.deepEqual(readFileSync(path.join(root, file)), readFileSync(path.join(PACKAGE_ROOT, file)));
+  }
+  const cwd = path.join(workDir, "booking");
+  mkdirSync(cwd);
+  const analyze = async (...args) => parseJsonLine(check(await npm(
+    ["exec", "--yes", "--offline", `--package=${tarball}`, "--", "metergraph", "analyze", ...args, "--json"],
+    cwd,
+  ), "npm exec analyze").stdout);
+  const report = await analyze("--sample", "--out", "booking.json");
+  assert.equal(report.data.attempts, 3);
+  assert.equal(report.data.findings.invalid_arguments.count, 2);
+  const task = await analyze("show", "booking.json", "--task", "order-17");
+  assert.equal(task.ok, true);
 });
 
 test("the packed skill asset is byte-identical to the pinned source", () => {

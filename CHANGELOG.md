@@ -3,6 +3,13 @@
 `metergraph-cli` is published on npm. Preview versions use the `next` dist-tag;
 `latest` tracks stable releases.
 
+## 0.5.0
+
+- Inspect recorded agent attempts offline with `metergraph analyze`. Try the synthetic booking with `--sample`.
+- Export a failed attempt as a local eval and compare a later action with a reviewed expectation.
+- Preview recovery experiments before approving a local runner. Compare two baseline runs with a candidate and inspect execution receipts.
+- Export a reviewed monitoring rule locally with `eval handoff --monitor`. A compatible workspace is required to activate it.
+
 ## 0.4.0
 
 - Build labeled examples from a local Git checkout and a GitHub PR export. Capture responses from an installed Ollama model with explicit approval.

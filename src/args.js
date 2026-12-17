@@ -168,6 +168,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Error messages are fixed strings. They never contain an argument value,
 // because a mistyped argument can be a credential.
 export function parseArgs(argv) {
+  // Never consume help, output or approval switches intended for a child.
+  const separator = argv.indexOf("--");
+  const prefix = argv.slice(0, separator).filter(arg => arg !== "--json");
+  if (separator >= 0 && ((prefix[0] === "replay" && prefix[1] === "rerun") ||
+      (prefix[0] === "analyze" && prefix[1] === "recover"))) {
+    const parsed = parseArgs(argv.slice(0, separator));
+    if (parsed.local) parsed.args.push(...argv.slice(separator));
+    return parsed;
+  }
   const json = argv.includes("--json");
 
   const helpCommand = argv.find(arg => arg !== "--json") === "help";
