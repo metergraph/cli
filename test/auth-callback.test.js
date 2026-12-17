@@ -96,6 +96,20 @@ test("stray, forged and malformed requests are refused and the listener keeps wa
   await assert.rejects(hit(port, valid), (error) => error.code === "ECONNREFUSED");
 });
 
+test("only the accepted callback shows the circled check, and no page carries a script", () => {
+  assert.match(PAGES.done, /<div class="received"><svg viewBox="0 0 32 32" aria-hidden="true"><circle /);
+  assert.match(PAGES.done, /<strong>Return to your coding agent or terminal\.<\/strong>/);
+  for (const name of ["failed", "invalid"]) {
+    assert.ok(!PAGES[name].includes('class="received"'), `${name} page shows a check`);
+    assert.match(PAGES[name], /<main class="card"><p>[^<]+<\/p><p class="note">/);
+  }
+  for (const html of Object.values(PAGES)) {
+    assert.ok(!/<script|\son[a-z]+=|\sstyle=|javascript:/i.test(html), "a page carries script or inline style");
+    assert.equal(html.match(/<style>([\s\S]*?)<\/style>/g).length, 1);
+  }
+  assert.match(PAGE_CSP, /^default-src 'none'; style-src 'sha256-[A-Za-z0-9+/=]+'$/);
+});
+
 test("a matching callback without the advertised issuer, or with another, ends the flow as invalid", async () => {
   for (const target of [
     `/callback?code=${CODE}&state=${STATE}`,
