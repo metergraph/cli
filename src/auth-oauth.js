@@ -408,8 +408,7 @@ function decodeClaims(token) {
 
 // What a credential's scopes amount to: "metadata" for exactly the Metadata
 // scope, "training" for a workspace training key, "debug" for Debug with
-// workflow permissions, or null for
-// anything else, including Replay.
+// workflow permissions, or null for anything else, including Replay.
 export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
@@ -418,7 +417,7 @@ export function credentialAccess(scopes) {
     return "training";
   }
   if (!scopes.includes(DEBUG_SCOPE)) return null;
-  return scopes.every((scope) => scope === DEBUG_SCOPE || scope === "agent:training" || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
+  return scopes.every((scope) => scope === DEBUG_SCOPE || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
 }
 
 // Asks the service, with the access token, which workspace and profile the
@@ -557,7 +556,7 @@ export function checkCapabilities(body, { profile, workspaceId, access = "metada
       return stop("verification_failed", "scope_mismatch");
     }
     if (access === "debug") continue;
-    if (access === "training" && ["agent:training", "training:write"].includes(entry.required_scope)) continue;
+    if (access === "training" && entry.required_scope === "training:write") continue;
     const sensitive =
       entry.content !== false ||
       entry.privacy_class !== "metadata" ||

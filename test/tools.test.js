@@ -345,18 +345,18 @@ test("workspace text mismatch cannot echo a key and matching text pins it", asyn
   });
 });
 
-for (const scopes of [["agent:read", "agent:training"], ["workspace:read", "training:write"]]) {
-  test(`tools accepts an explicit training key with ${scopes[0]}`, () =>
-    withServer({ workspace: (doc) => ({ ...doc, access: { scopes } }) }, async (server) => {
-      const { result } = await tools(server, ["list"], { key: scopes.includes("agent:read") ? DEBUG_KEY : KEY });
-      assert.equal(result.ok, true, result.error?.reason);
-      assert.deepEqual(result.data.scopes, [...scopes].sort());
-    }));
-}
+const trainingWorkspace = (doc) => ({ ...doc, access: { scopes: ["workspace:read", "training:write"] } });
+
+test("tools accepts a workspace training key without Debug", () =>
+  withServer({ workspace: trainingWorkspace }, async (server) => {
+    const { result } = await tools(server, ["list"]);
+    assert.equal(result.ok, true, result.error?.reason);
+    assert.deepEqual(result.data.scopes, ["training:write", "workspace:read"]);
+  }));
 
 test("training still requires confirmation if the server labels it read-only", () =>
   withServer({
-    workspace: (doc) => ({ ...doc, access: { scopes: ["workspace:read", "training:write"] } }),
+    workspace: trainingWorkspace,
     mcp: (message) => message.method === "tools/list"
       ? { result: { tools: [{ ...readTool, name: "metergraph_start_training" }] } } : null,
   }, async (server) => {
