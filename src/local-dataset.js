@@ -183,24 +183,47 @@ export function dataset(args) {
   if (!file || file.startsWith("-")) throw Error();
   if (action === "verify" && !rest.length) return describe(loadDataset(file));
   if (!["preview", "build"].includes(action)) throw Error();
-  const flags = options(rest, action === "build" ? ["--out", "--rows"] : []);
+  const flags = options(rest, ["--model", "--from", "--until", ...(action === "build" ? ["--out", "--rows"] : [])]);
+  const day = value => {
+    if (!value) return;
+    const ms = Date.parse(value);
+    if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0,10) !== value) {
+      throw new LocalError("Use UTC dates in YYYY-MM-DD format.");
+    }
+    return ms;
+  };
+  const from = day(flags["--from"]) ?? -Infinity, until = day(flags["--until"]) ?? Infinity;
+  if (from >= until) throw new LocalError("--until must be after --from.");
   const text = readText(file);
   const raw = records(text);
   if (!raw.length || raw.length > 10000) throw new LocalError("Provide 1 to 10000 source records.");
-  const all = raw.map((row, i) => normalize(row, i + 1));
-  const preview = all.map(({status}, i) => ({ row: i + 1, status, sensitive: sensitive.test(JSON.stringify(raw[i])) }));
+  const all = raw.map((row, i) => {
+    const request = row?.type === "GENERATION" ? row.input : row?.request;
+    const model = row?.model ?? request?.model;
+    if (flags["--model"] && model !== flags["--model"]) return { status: "filtered" };
+    if (flags["--from"] || flags["--until"]) {
+      const native = row?.schema === "metergraph.replay-trace/v1";
+      const ts = (native ? row.meta?.ts : undefined) ?? row?.ts ?? row?.startTime;
+      const time = typeof ts === "string" ? Date.parse(ts) : NaN;
+      if (!Number.isFinite(time) || !/(Z|[+-]\d\d:\d\d)$/.test(ts) || !(time >= from && time < until)) return { status: "filtered" };
+    }
+    return normalize(row, i + 1);
+  });
+  const preview = all.map(({status}, i) => ({ row: i + 1, status, sensitive: status !== "filtered" && sensitive.test(JSON.stringify(raw[i])) }));
   if (action === "preview") {
     const counts = { eligible: 0, metadata_only: 0, unsupported: 0, flagged: 0 };
-    for (const row of preview) { counts[row.status]++; if (row.sensitive) counts.flagged++; }
+    for (const row of preview) { counts[row.status] = (counts[row.status] ?? 0) + 1; if (row.sensitive) counts.flagged++; }
+    const visible = preview.filter(r => r.status !== "filtered");
     return { outcome: "ok", data: { counts, rows: preview },
       message: ["Local preview   " + Object.entries(counts).map(([k,v]) => k + " " + v).join("   "),
-        ...preview.slice(0, 40).map(r => r.row + "  " + r.status + (r.sensitive ? "  review sensitive data" : "")),
-        ...(preview.length > 40 ? ["Use --json for all rows."] : []),
+        ...visible.slice(0, 40).map(r => r.row + "  " + r.status + (r.sensitive ? "  review sensitive data" : "")),
+        ...(visible.length > 40 ? ["Use --json for all rows."] : []),
         "Review the source locally. Select records with --rows 1,2,3 or --rows all."].join("\n") };
   }
   const out = flags["--out"], selection = flags["--rows"];
   if (!out || !selection) throw new LocalError("Specify a new --out directory and --rows all or a comma-separated list.");
   const eligible = all.filter(row => row.item);
+  if (!eligible.length && all.some(r => r.status === "filtered")) throw new LocalError("No eligible records match the filters.");
   const indices = selection.split(",");
   if (selection !== "all" && indices.some(i => !/^[1-9]\d*$/.test(i) || !all[Number(i)-1]?.item)) {
     throw new LocalError("A selected row is missing or ineligible. Run dataset preview.");
