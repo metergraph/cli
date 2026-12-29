@@ -135,6 +135,7 @@ export async function discover(origin, signal, baseScope = METADATA_SCOPE) {
     endpoints: expected,
     requireIss: server.authorization_response_iss_parameter_supported === true,
     offeredClientId: offered,
+    trainingLogin: !!offered && server.metergraph_cli_training_supported === true,
     // The consent page can match a workspace the person named by slug or
     // name, and offers approval for that workspace alone.
     workspaceHint: server[WORKSPACE_HINT_FIELD] === true,
@@ -413,8 +414,12 @@ export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
   if (scopes.length === 1 && scopes[0] === METADATA_SCOPE) return "metadata";
+  if (scopes.length === 2 && (
+    (scopes.includes(METADATA_SCOPE) && scopes.includes("agent:training")) ||
+    (scopes.includes("workspace:read") && scopes.includes("training:write"))
+  )) return "training";
   if (!scopes.includes(DEBUG_SCOPE)) return null;
-  return scopes.every((scope) => scope === DEBUG_SCOPE || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
+  return scopes.every((scope) => scope === DEBUG_SCOPE || scope === "agent:training" || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
 }
 
 // Asks the service, with the access token, which workspace and profile the
@@ -494,7 +499,7 @@ export function checkWorkspace(body, { profile, workspaceId, debug = false }) {
   if (body.provenance.deployment_profile !== profile) return stop("verification_failed", "profile_mismatch");
   const scopes = body.access?.scopes;
   const access = credentialAccess(scopes);
-  if (access === null || (access === "debug" && !debug)) {
+  if (access === null || (access !== "metadata" && !debug)) {
     return stop("verification_failed", "scope_mismatch");
   }
   if (!isObject(body.content) || body.content.included !== false) {
@@ -552,7 +557,8 @@ export function checkCapabilities(body, { profile, workspaceId, access = "metada
     if (access !== "metadata" && entry.required_scope === "agent:replay" && entry.available !== false) {
       return stop("verification_failed", "scope_mismatch");
     }
-    if (access !== "metadata") continue;
+    if (access === "debug") continue;
+    if (access === "training" && ["agent:training", "training:write"].includes(entry.required_scope)) continue;
     const sensitive =
       entry.content !== false ||
       entry.privacy_class !== "metadata" ||

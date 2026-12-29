@@ -213,10 +213,13 @@ Exit codes are stable. Changing one is a breaking change. Codes 10 to 18 are not
 ## Security and privacy
 
 - **No usage telemetry.** The CLI collects no analytics about how you use it. Local recording and replay can contact providers and the pricing service as described above.
-- **Least access.** Sign in grants only the Metadata scope, `agent:metadata`. The CLI
-  never requests Debug or Replay access, never falls back to broader access, and the read
-  commands never read retained prompts, responses or other content, whichever credential
-  they use. Metadata reads call no model provider. A coding-agent key a workspace owner created with
+- **Sign-in permissions.** On supported servers, a new `metergraph login` requests
+  Metadata and model training. Review the permissions before approving. Starting
+  training requires `--yes` and can send examples to providers and incur charges.
+  Existing sign-ins keep their permissions. Use `metergraph login --reconnect`
+  to review a new grant. Setup with an ingest key keeps its Metadata-only flow.
+  For a workspace key, select Workspace read and Model training write.
+  Metadata reads call no model provider. A coding-agent key a workspace owner created with
   the Debug role and workflow permissions is accepted, so one key serves an agent;
   the read commands still send only their Metadata requests with it. `experiments start`
   needs Debug access and Allow analysis starts; the service then replays the sampled calls

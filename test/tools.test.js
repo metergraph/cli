@@ -344,3 +344,12 @@ test("workspace text mismatch cannot echo a key and matching text pins it", asyn
     assert.equal(JSON.parse(run.stdout).data.workspace.match, true);
   });
 });
+
+for (const scopes of [["agent:read", "agent:training"], ["workspace:read", "training:write"]]) {
+  test(`tools accepts an explicit training key with ${scopes[0]}`, () =>
+    withServer({ workspace: (doc) => ({ ...doc, access: { scopes } }) }, async (server) => {
+      const { result } = await tools(server, ["list"], { key: scopes.includes("agent:read") ? DEBUG_KEY : KEY });
+      assert.equal(result.ok, true, result.error?.reason);
+      assert.deepEqual(result.data.scopes, [...scopes].sort());
+    }));
+}

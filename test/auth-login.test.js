@@ -821,3 +821,14 @@ test("a rerun after losing workspace access fails closed and changes nothing", a
     assert.equal(live.length, 1, "the refused new grant was not revoked");
   });
 });
+
+test("default login requests disclosed training on supporting servers and reuses the grant", async () => {
+  await withServer({ cliClientId: "metergraph-cli", trainingLogin: true }, async (server) => {
+    const box = sandbox();
+    for (let i = 0; i < 2; i++) {
+      const { result } = await login(assert, box, server);
+      assert.deepEqual(result.data.scopes, ["agent:metadata", "agent:training"], result.error?.reason);
+    }
+    assert.equal(server.state.scopes.length, 1);
+  });
+});

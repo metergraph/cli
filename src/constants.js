@@ -90,8 +90,10 @@ export function loginScope(role, permissions = []) {
 }
 
 // Whether a saved sign in's scope is one login asks for, in that exact form.
+export const TRAINING_LOGIN = "agent:metadata agent:training";
+
 export function isLoginScope(scope) {
-  if (scope === METADATA_SCOPE) return true;
+  if (scope === METADATA_SCOPE || scope === TRAINING_LOGIN) return true;
   if (typeof scope !== "string") return false;
   const [first, ...rest] = scope.split(" ");
   return first === DEBUG_SCOPE && scope === loginScope("debug", rest);
