@@ -363,3 +363,11 @@ test("training still requires confirmation if the server labels it read-only", (
     const { result } = await tools(server, ["call", "metergraph_start_training"]);
     assert.equal(result.error.reason, "confirmation_required");
   }));
+
+test("tools accepts a workspace key with product and training permissions", () =>
+  withServer({ workspace: (doc) => ({ ...doc, access: { scopes: [
+    "workspace:read", "usage:read", "telemetry:write", "training:write",
+  ] } }) }, async (server) => {
+    const { result } = await tools(server, ["list"]);
+    assert.equal(result.ok, true, result.error?.reason);
+  }));

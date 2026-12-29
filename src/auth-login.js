@@ -32,7 +32,7 @@ import {
   withSlotLock,
   writeCredential,
 } from "./auth-store.js";
-import { AUTH_HTTP_TIMEOUT_MS, WORKFLOW_PERMISSIONS, loginScope } from "./constants.js";
+import { AUTH_HTTP_TIMEOUT_MS, FULL_LOGIN, READ_LOGIN, WORKFLOW_PERMISSIONS, loginScope } from "./constants.js";
 import { runDoctor } from "./doctor.js";
 import { agentKeyAction, classifyEnvironment } from "./environment.js";
 import { workspaceLabel, workspacePinned } from "./read-contract.js";
@@ -117,6 +117,12 @@ export async function runLogin(options, progress) {
     // nothing and opens no browser. Asking for others signs in again, for the
     // same workspace.
     const saved = bound === null ? null : readOrNull(store, bound.credential_slot, root);
+    const level = options.signup || options.ingestSetup ? null : options.accessLevel;
+    const preferred = level === "full" ? FULL_LOGIN : level === "read_only" ? READ_LOGIN : null;
+    if (preferred && saved?.scope === preferred && !options.reconnect) {
+      ctx.scope = preferred;
+      ctx.role = level;
+    }
     if (bound !== null && !options.reconnect && saved?.scope === ctx.scope) {
       const session = await sessionFor(bound, store, trap.signal, root);
       if (session.ok) {
@@ -219,6 +225,10 @@ async function authorize(options, ctx, cancel, progress, announce) {
   const discovered = await discover(ctx.origin, limit.signal, ctx.scope.split(" ")[0]);
   if (!discovered.ok) return httpFailure(discovered, cancel);
   const { endpoints, requireIss, offeredClientId } = discovered;
+  if (discovered.levels && options.accessLevel && !options.signup && !options.ingestSetup) {
+    ctx.role = options.accessLevel;
+    ctx.scope = ctx.role === "full" ? FULL_LOGIN : READ_LOGIN;
+  }
   const scopes = ctx.scope.split(" ");
   // The consent page can match a slug or name only where the service says
   // so. Without that, a slug is still checked after sign in, but a name,
@@ -273,7 +283,7 @@ async function authorize(options, ctx, cancel, progress, announce) {
       scopes,
       workspaceHint,
     });
-    const access = accessText(ctx) + (ctx.scope.includes(" ") ? ", which a workspace owner approves" : "");
+    const access = accessText(ctx) + (ctx.role === "debug" && ctx.scope.includes(" ") ? ", which a workspace owner approves" : "");
     const purpose = setupPkce === null ? `sign in with ${access}`
       : `sign in with ${access} and approve an ingest-only key for this project`;
     const seconds = Math.round(options.timeoutMs / 1000);
@@ -338,14 +348,14 @@ async function authorize(options, ctx, cancel, progress, announce) {
   const verified = await verifyContext(
     ctx.origin,
     grant.accessToken,
-    { profile: ctx.profile, workspaceId: grant.tenant, access: ctx.role === "debug" ? "read" : "metadata" },
+    { profile: ctx.profile, workspaceId: grant.tenant, access: ctx.role === "metadata" ? "metadata" : "read" },
     limit.signal,
   );
   if (!verified.ok) {
     if (cancel.aborted) return rejectGrant("authorization_failed", "cancelled");
     return rejectGrant(verified.outcome, verified.reason);
   }
-  if (ctx.role === "debug" && !sameScopes(ctx.scope, verified.scopes)) return rejectGrant("verification_failed", "scope_mismatch");
+  if (ctx.role !== "metadata" && !sameScopes(ctx.scope, verified.scopes)) return rejectGrant("verification_failed", "scope_mismatch");
   const workspace = verified.documents.workspace?.workspace;
   if (workspaceText !== null && !workspacePinned(workspace, workspaceText)) {
     return rejectGrant("verification_failed", "workspace_mismatch");
@@ -506,6 +516,8 @@ function labelWithout(label, secrets) {
 
 // The role and permissions a sign in asks for, by the Keys page's labels.
 function accessText(ctx) {
+  if (ctx.role === "full") return "Full access, including paid model training";
+  if (ctx.role === "read_only") return "Read-only access";
   if (ctx.role !== "debug") return "the Metadata role";
   const labels = WORKFLOW_PERMISSIONS.filter(({ scope }) => ctx.scope.split(" ").includes(scope)).map(({ label }) => label);
   if (labels.length === 0) return "the Debug role";

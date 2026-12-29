@@ -285,7 +285,7 @@ export async function startOAuthServer(initial = {}) {
   }
 
   function offered() {
-    return behavior.cliClientId === null ? {} : { metergraph_cli_client_id: behavior.cliClientId };
+    return behavior.cliClientId === null ? {} : { metergraph_cli_client_id: behavior.cliClientId, metergraph_cli_access_levels: behavior.levels };
   }
 
   // Exact match, or any port on the registered loopback redirect for the
@@ -652,6 +652,8 @@ const canStart = (grant) => grant.scopes?.includes("agent:analysis-run") === tru
 // What a sign in may ask for, as the service's CLI client allows: Metadata,
 // or Debug with any of the workflow permissions.
 function grantable(value) {
+  const read = "evaluations:read reports:read runs:read traces:read usage:read workspace:read";
+  if (value === read || value === read + " training:write") return true;
   const scopes = (value ?? "").split(" ");
   if (new Set(scopes).size !== scopes.length) return false;
   if (scopes.length === 1 && scopes[0] === METADATA) return true;

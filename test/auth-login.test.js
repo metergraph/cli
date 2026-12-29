@@ -821,3 +821,17 @@ test("a rerun after losing workspace access fails closed and changes nothing", a
     assert.equal(live.length, 1, "the refused new grant was not revoked");
   });
 });
+
+test("normal login and read-only login use the advertised access levels", async () => {
+  await withServer({ cliClientId: "metergraph-cli", levels: true }, async (server) => {
+    for (const flags of [[], ["--read-only"]]) {
+      const box = sandbox();
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { result } = await login(assert, box, server, flags);
+        assert.equal(result.ok, true, result.error?.reason);
+        assert.equal(result.data.scopes.includes("training:write"), !flags.length);
+      }
+    }
+    assert.equal(server.state.scopes.length, 2);
+  });
+});

@@ -124,6 +124,7 @@ test("parses login and logout with explicit runtime, paths and flags", () => {
     workspace: workspace.toLowerCase(),
     workspaceText: null,
     role: "metadata",
+    accessLevel: "full",
     permissions: [],
     project: "my app",
     configDir: "my config",

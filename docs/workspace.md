@@ -212,8 +212,10 @@ Exit codes are stable. Changing one is a breaking change. Codes 10 to 18 are not
 
 ## Model training
 
-Use a workspace key with Workspace details (Read) and Model training (Write).
-Supply it privately with `--agent-token-file`. Check `metergraph tools list --json`
+On servers advertising workspace access levels, `metergraph login --runtime local`
+requests workspace reads and paid training. Add `--read-only` to exclude training.
+Existing sign-ins keep their permissions. Use `--reconnect` to sign in again.
+Alternatively, supply a workspace key privately with `--agent-token-file`. Check `metergraph tools list --json`
 for available tools. Starting training requires `--yes` and may send examples
 to providers and incur charges. A regular Metadata sign-in stays read-only.
 

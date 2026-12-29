@@ -4,6 +4,8 @@ import {
   AGENT_CONTRACT_VERSION,
   AUTH_PATHS,
   DEBUG_SCOPE,
+  FULL_LOGIN,
+  READ_LOGIN,
   EXPERIMENT_START_KEY_SCOPES,
   EXPERIMENT_START_SCOPE,
   METADATA_SCOPE,
@@ -135,6 +137,7 @@ export async function discover(origin, signal, baseScope = METADATA_SCOPE) {
     endpoints: expected,
     requireIss: server.authorization_response_iss_parameter_supported === true,
     offeredClientId: offered,
+    levels: !!offered && server.metergraph_cli_access_levels === true,
     // The consent page can match a workspace the person named by slug or
     // name, and offers approval for that workspace alone.
     workspaceHint: server[WORKSPACE_HINT_FIELD] === true,
@@ -413,8 +416,13 @@ export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
   if (scopes.length === 1 && scopes[0] === METADATA_SCOPE) return "metadata";
+  if (sameScopes(READ_LOGIN, scopes)) return "metadata";
+  if (sameScopes(FULL_LOGIN, scopes)) return "training";
   if (scopes.length === 2 && scopes.includes("workspace:read") && scopes.includes("training:write")) {
     return "training";
+  }
+  if (scopes.includes("workspace:read") && scopes.every((scope) => /^[a-z-]+:(read|write)$/.test(scope) && !scope.startsWith("agent:"))) {
+    return "workspace";
   }
   if (!scopes.includes(DEBUG_SCOPE)) return null;
   return scopes.every((scope) => scope === DEBUG_SCOPE || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
@@ -469,7 +477,7 @@ export async function verifyContext(origin, accessToken, { profile, workspaceId,
   if (!capabilities.ok) return capabilities;
   const allowed = access === "experiment_start"
     ? checkStartCapabilities(capabilities.body, { profile, workspaceId })
-    : checkCapabilities(capabilities.body, { profile, workspaceId, access: checked.access });
+    : checkCapabilities(capabilities.body, { profile, workspaceId, access: checked.access, scopes: checked.scopes });
   if (!allowed.ok) return allowed;
   // The verified documents stay in memory for read commands, which print
   // only fields they validate themselves.
@@ -540,7 +548,7 @@ export function checkStartCapabilities(body, { profile, workspaceId }) {
 
 // access is the credential's ("metadata" or "debug"). A Debug credential is
 // offered content and starts by design; the read commands never use them.
-export function checkCapabilities(body, { profile, workspaceId, access = "metadata" }) {
+export function checkCapabilities(body, { profile, workspaceId, access = "metadata", scopes = [] }) {
   if (body.schema_version !== AGENT_CONTRACT_VERSION || !isObject(body.provenance) || !isObject(body.agent)) {
     return stop("verification_failed", "capabilities_response_invalid");
   }
@@ -552,6 +560,9 @@ export function checkCapabilities(body, { profile, workspaceId, access = "metada
   }
   for (const entry of Object.values(body.agent)) {
     if (!isObject(entry)) return stop("verification_failed", "capabilities_response_invalid");
+    if (access === "workspace" && entry.available === true && entry.resource_scopes?.length &&
+        Array.isArray(entry.resource_scopes) && entry.resource_scopes.every((required) =>
+          typeof required === "string" && (scopes.includes(required) || scopes.includes(required.replace(/:read$/, ":write"))))) continue;
     if (access !== "metadata" && entry.required_scope === "agent:replay" && entry.available !== false) {
       return stop("verification_failed", "scope_mismatch");
     }
