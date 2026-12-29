@@ -111,7 +111,7 @@ a larger map. These are case-level results, not full-agent task metrics.
   Keep related data with consistent trace IDs. Semantic duplicates are not
   detected. Verification checks hashes and partition consistency, not authenticity.
 
-## Train and export a local decision model
+## Train and export a local model
 
 Start with a reviewed binary task such as predicting whether a support request
 is about billing. The only feature source is the last user message. Never put
@@ -180,6 +180,50 @@ Exports include a manifest with SHA-256 hashes, aggregate metrics and a
 loader. Verify provenance before using a model. Checksums detect corruption,
 not malice. The exported adapter requires its pinned base and Python packages.
 Neither recipe deploys a model or changes routing.
+
+### Train and serve short responses
+
+For short extraction tasks, review the captured answers instead of creating
+boolean labels. Use the pinned base and dependencies above. Training uses
+the complete chat and computes loss only on the assistant answer. Allow up
+to 200 training examples, 256 tokens per conversation and 64 generated
+tokens including the end token. Exact matches on held-out answers measure
+agreement with the examples. Check unfamiliar inputs separately.
+
+```sh
+metergraph train response --dataset reviewed --base base --python "$PWD/.training/bin/python" --dry-run
+metergraph train response --dataset reviewed --base base --python "$PWD/.training/bin/python" --approve --out run
+metergraph export run --out bundle
+echo '[[{"role":"system","content":"Return the department."},{"role":"user","content":"Refund invoice 14"}]]' | .training/bin/python -I bundle/predict.py base
+```
+
+For an HTTP endpoint use a standard model server. For example, merge a
+trusted response adapter into its verified base in a new directory using
+the same Python environment. Keep the tokenizer with the merged weights.
+
+```python
+from peft import PeftModel
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+base = AutoModelForCausalLM.from_pretrained("base", local_files_only=True)
+model = PeftModel.from_pretrained(base, "bundle", local_files_only=True)
+model.merge_and_unload().save_pretrained("merged")
+AutoTokenizer.from_pretrained("base", local_files_only=True).save_pretrained("merged")
+```
+
+For a local smoke test install the Transformers serving dependencies
+(FastAPI, Uvicorn and the OpenAI Python client) in that environment.
+Start the server on loopback and send a chat request from another terminal.
+
+```sh
+HF_HUB_OFFLINE=1 .training/bin/transformers serve --force_model ./merged --host 127.0.0.1 --port 18739 --device cpu --dtype float32
+curl http://127.0.0.1:18739/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model":"./merged","messages":[{"role":"system","content":"Return the department."},{"role":"user","content":"Refund invoice 14"}],"temperature":0,"max_tokens":64}'
+```
+
+Match your training prompts and verify parity before deployment. This
+example is for response adapters only. Decision models need the feature
+extraction or yes/no scoring in their exported predictor.
 
 ### Check your own results
 

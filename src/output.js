@@ -660,7 +660,7 @@ export function helpText(topic, style = PLAIN, action = null, advanced = false) 
       "Reports and exports stay local. Only an approved recover command runs your trusted executable.",
       "Use a new report file. Use opaque IDs. See docs/analysis.md for formats.", ""].join("\n");
     if (topic === "train" || topic === "export") return [summary, "", ...usage, "",
-      "Use eval create with --split all and review the boolean labels. Null labels are excluded.",
+      "For decisions, use eval create with --split all and review boolean labels. For responses, review captured answers (64 tokens including EOS).",
       "LoRA requires the pinned local base and Python dependencies. No hosted jobs are started.", ""].join("\n");
     if (topic === "dataset") return [summary, "", ...usage, "",
       "Input: chat JSONL or Langfuse GENERATION exports. Preview before selecting rows.",

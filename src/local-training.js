@@ -10,7 +10,8 @@ import { read, save, limit } from "./local-files.js";
 
 const scripts = fileURLToPath(new URL("../assets/training/", import.meta.url));
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
-const files = { multilabel: ["models.json"], classifier: ["model.json"], lora: ["adapter_config.json", "adapter_model.safetensors"] };
+const adapterFiles = ["adapter_config.json", "adapter_model.safetensors"];
+const files = { response: adapterFiles, multilabel: ["models.json"], classifier: ["model.json"], lora: adapterFiles };
 const fail = message => { throw new LocalError(message); };
 
 function examples(dir, labels, target) {
@@ -52,6 +53,24 @@ function examples(dir, labels, target) {
     fail("Need at least four reviewed training rows covering both classes and reviewed validation and held-out cases.");
   }
   return { field, split, excluded, revision, labels: sha(JSON.stringify(suite)) };
+}
+
+function responses(dir) {
+  const { rows, manifest, revision } = loadDataset(dir);
+  if (manifest.purpose === "failure-eval") fail("Failure reports are evaluation-only.");
+  const split = { train: [], validation: [], heldout: [] };
+  for (const [i, row] of rows.entries()) {
+    const messages = row.request.messages;
+    const answer = row.response?.choices?.[0]?.message?.content;
+    if (messages?.at(-1)?.role !== "user" || typeof answer !== "string" || !answer.trim()) {
+      fail("Each conversation needs a final user request and a text answer.");
+    }
+    split[manifest.rows[i].split].push([messages, answer]);
+  }
+  if (split.train.length < 4 || !split.validation.length || !split.heldout.length) {
+    fail("Include four training examples and both evaluation splits.");
+  }
+  return { split, excluded: 0, revision };
 }
 
 function fit(python, payload, cache) {
@@ -107,10 +126,14 @@ function exportModel(dir, out) {
     contents[name] = bytes;
   }
   contents["predict.py"] = member(scripts, "predict.py");
-  if (meta.kind === "lora") contents["requirements.txt"] = member(scripts, "requirements.txt");
+  const adapter = meta.kind === "lora" || meta.kind === "response";
+  if (adapter) contents["requirements.txt"] = member(scripts, "requirements.txt");
   contents["LICENSE"] = readFileSync(new URL("../LICENSE", import.meta.url));
-  const cmd = meta.kind === "lora" ? "python -I predict.py /path/to/pinned/base" : "python3 -I -S predict.py";
-  contents["README.md"] = meta.kind === "multilabel" ?
+  const cmd = adapter ? "python -I predict.py /path/to/pinned/base" : "python3 -I -S predict.py";
+  contents["README.md"] = meta.kind === "response" ?
+    "# Short responses\n\nInstall requirements.txt. Use the pinned base in manifest.json separately. From this directory pipe a JSON array of complete chat message arrays into " + cmd +
+    ". Returns one string per request, up to 64 generated tokens. For serving, load this PEFT adapter on the pinned base with its tokenizer and chat template. Verify outputs before routing traffic.\n" :
+    meta.kind === "multilabel" ?
     "# Local multi-label classifier\n\nPipe a JSON array of strings to python3 -I -S predict.py for one boolean object per input. Use --traces with chat JSONL to emit candidate records. Keep those records private.\n" :
     "# Local binary classifier\n\nTarget field: " + meta.field +
     "\n\nFrom this directory pipe a JSON array of final user messages into " + cmd +
@@ -118,7 +141,7 @@ function exportModel(dir, out) {
     (meta.kind === "lora" ? "Install requirements.txt separately. This PEFT adapter requires the exact base named in manifest.json. Only yes/no next-token logits are compared. Base weights are not bundled.\n" : "");
   writeBundle(out, meta, contents);
   return { outcome: "ok", data: { kind: meta.kind, files: Object.keys(contents) },
-    message: "Exported " + meta.kind + ". From the export directory, pipe a JSON array of strings into " + cmd };
+    message: "Exported " + meta.kind + ". From the export directory, pipe a JSON array of " + (meta.kind === "response" ? "chat conversations" : "strings") + " into " + cmd };
 }
 
 async function trainMany(opts, dry) {
@@ -148,7 +171,7 @@ async function trainMany(opts, dry) {
 }
 
 async function train(kind, flags) {
-  if (!["classifier","lora"].includes(kind)) fail("Choose classifier or lora.");
+  if (!["classifier","lora","response"].includes(kind)) fail("Choose classifier, lora or response.");
   const switches = flags.filter(x => ["--approve", "--dry-run"].includes(x));
   if (switches.length !== 1) fail("Choose --dry-run to inspect or --approve to confirm rights to train on this dataset locally.");
   const dry = switches[0] === "--dry-run";
@@ -156,16 +179,19 @@ async function train(kind, flags) {
   if (multi) flags.splice(flags.indexOf("--multi"),1);
   const opts = options(flags.filter(x => x !== switches[0]), ["--dataset", "--labels", "--python", "--out", "--base", "--field"]);
   const python = opts["--python"] ?? "/usr/bin/python3";
-  if (!isAbsolute(python) || !opts["--dataset"] || !opts["--labels"] || (!dry && !opts["--out"])) {
-    fail("Specify --dataset DIR --labels FILE, an absolute Python path and --out NEW_DIR for training.");
+  const response = kind === "response";
+  if (response && (opts["--labels"] || opts["--field"] || multi)) fail("Response training uses the reviewed answers in the dataset.");
+  if (!response && !opts["--labels"]) fail("Specify --labels FILE with reviewed booleans.");
+  if (!isAbsolute(python) || !opts["--dataset"] || (!dry && !opts["--out"])) {
+    fail("Specify --dataset DIR, an absolute Python path and --out NEW_DIR for training.");
   }
   if (!dry && existsSync(opts["--out"])) fail("Training output already exists. Choose a new directory.");
   if (multi) {
     if (kind !== "classifier" || opts["--field"] || opts["--base"]) fail("Use --multi with classifier only, without --field or --base.");
     return trainMany(opts,dry);
   }
-  const { field, split, excluded, revision, labels } = examples(opts["--dataset"], opts["--labels"],opts["--field"]);
-  if (kind === "lora" && (!opts["--base"] || totalmem() < 4 * 1024 ** 3 || split.train.length > 200)) {
+  const { field, split, excluded, revision, labels } = response ? responses(opts["--dataset"]) : examples(opts["--dataset"], opts["--labels"],opts["--field"]);
+  if (kind !== "classifier" && (!opts["--base"] || totalmem() < 4 * 1024 ** 3 || split.train.length > 200)) {
     fail("LoRA requires --base DIR, at least 4 GiB of host RAM and at most 200 training examples.");
   }
   if (kind === "classifier" && split.train.some(([text]) => !/[a-z0-9]/i.test(text))) {
@@ -179,23 +205,30 @@ async function train(kind, flags) {
     const { predictions, ...details } = result;
     const counts = Object.fromEntries(Object.entries(split).map(([k,v]) => [k,v.length]));
     const meta = { format: "local-model/v1", kind, field, counts, excluded, datasetRevision: revision, labels, ...details };
-    const lines = ["CPU " + kind + "   No provider fees   Unknown labels excluded: " + excluded,
+    const lines = ["CPU " + kind + "   No provider fees" + (response ? "" : "   Unknown labels excluded: " + excluded),
       "Train " + counts.train + "   Validation " + counts.validation + "   Held out " + counts.heldout];
     if (dry) return { outcome: "ok", data: { ...meta, dryRun: true, device: "cpu", providerCostUsd: 0, requiresApproval: true }, message: lines.join("\n") + "\nNo training performed." };
-    if (predictions.length !== test.length || predictions.some(p => typeof p !== "boolean")) fail("Invalid trainer response.");
-    const majority = split.train.filter(r => r[1]).length > split.train.length / 2;
+    if (predictions.length !== test.length || predictions.some(p => typeof p !== (response ? "string" : "boolean"))) {
+      fail("Invalid trainer response.");
+    }
+    const majority = !response && split.train.filter(r => r[1]).length > split.train.length / 2;
     let offset = 0;
     meta.evaluation = {};
     for (const group of ["validation", "heldout"]) {
       const rows = split[group];
-      const correct = rows.filter((r,i) => predictions[offset+i] === r[1]).length;
+      const pairs = rows.map((r,i) => [r[1], predictions[offset+i]]);
+      offset += rows.length;
+      const correct = pairs.filter(([expected, actual]) => expected === actual).length;
+      if (response) {
+        meta.evaluation[group] = { exactMatches: correct, total: rows.length };
+        lines.push(group + " exact matches " + correct + "/" + rows.length);
+        continue;
+      }
       const baseline = rows.filter(r => r[1] === majority).length;
-      const metrics = binary(rows.map((r,i) => [r[1], predictions[offset+i]]));
+      const metrics = binary(pairs);
       meta.evaluation[group] = { correct, baseline, total: rows.length, beatsBaseline: correct > baseline, ...metrics };
-
       lines.push(group + " " + correct + "/" + rows.length + "   majority " + baseline + "/" + rows.length +
         (correct <= baseline ? "   No improvement" : ""),describeBinary(metrics));
-      offset += rows.length;
     }
     writeBundle(opts["--out"], meta, Object.fromEntries(files[kind].map(name => [name, member(cache, name)])));
     return { outcome: "ok", data: meta, message: lines.join("\n") + "\nExport with metergraph export RUN --out NEW_DIR" };

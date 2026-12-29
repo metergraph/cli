@@ -65,8 +65,33 @@ def score(torch, model, inputs):
                      .logits[0, -1, [4607, 10407]].argmax().item()) for ids in inputs]
 
 
+def prompt_ids(tok, messages):
+    if isinstance(messages, str):
+        messages = [{"role": "user", "content": messages}]
+    if not isinstance(messages, list) or not messages or messages[-1]["role"] != "user":
+        raise ValueError("Provide a user message or a conversation ending with one")
+    ids = tok.apply_chat_template(messages, add_generation_prompt=True)
+    if len(ids) >= 256:
+        raise ValueError("Leave room for a response within 256 tokens")
+    return ids
+
+
+def generate(torch, model, tok, inputs):
+    model.eval()
+    answers = []
+    with torch.inference_mode():
+        for ids in inputs:
+            tokens = torch.tensor([ids])
+            output = model.generate(input_ids=tokens, attention_mask=torch.ones_like(tokens),
+                                    do_sample=False, max_new_tokens=min(64, 256 - len(ids)), pad_token_id=tok.eos_token_id)
+            answers.append(tok.decode(output[0, len(ids):], skip_special_tokens=True))
+    return answers
+
+
 def predict(folder, texts, base=None):
     meta = json.loads((folder / "manifest.json").read_text())
+    if meta["kind"] != "response" and not all(isinstance(v, str) for v in texts):
+        raise ValueError("Expected a JSON array of strings")
     for name, digest in meta["sha256"].items():
         if Path(name).name != name or hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
             raise ValueError("Invalid export checksum")
@@ -82,6 +107,8 @@ def predict(folder, texts, base=None):
     torch, tok, model = runtime(base)
     from peft import PeftModel
     model = PeftModel.from_pretrained(model, folder, local_files_only=True)
+    if meta["kind"] == "response":
+        return generate(torch, model, tok, [prompt_ids(tok, text) for text in texts])
     return score(torch, model, [encode(tok, meta["field"], text) for text in texts])
 
 
@@ -102,7 +129,7 @@ if __name__ == "__main__":
                                            "content": json.dumps(fields)}, "finish_reason": "stop"}]}}))
         sys.exit(0)
     values = json.load(sys.stdin)
-    if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
-        raise ValueError("Expected a JSON array of strings")
+    if not isinstance(values, list):
+        raise ValueError("Expected a JSON array")
     print(json.dumps(predict(Path(__file__).resolve().parent, values,
                              Path(sys.argv[1]) if len(sys.argv) > 1 else None)))

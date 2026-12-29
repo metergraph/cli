@@ -37,6 +37,37 @@ async function fixture(t) {
   return {cwd,run,suite,file, revision:build.data.revision};
 }
 
+test("train short responses and reproduce held-out results outside Metergraph", {
+  skip: !base, timeout:360000,
+}, async t => {
+  const {cwd,run} = await fixture(t);
+  const rows = Array.from({length:40}, (_,i) => ({
+    id:String(i), type:"GENERATION", model:"demo",
+    input:[{role:"system",content:"Return the department name."},
+      {role:"user",content:(i%2 ? "Invoice " : "Login ") + i}],
+    output:i%2 ? "Billing" : "Support",
+  }));
+  writeFileSync(join(cwd,"tickets.json"),JSON.stringify(rows));
+  assert.ok((await run("dataset","build","tickets.json","--rows","all","--out","tickets")).ok);
+  const args = ["train","response","--dataset","tickets","--base",base,"--python",python];
+  assert.ok((await run(...args,"--dry-run")).ok);
+  const result = await run(...args,"--approve","--out","run");
+  assert.ok(result.ok, result.message);
+  assert.ok((await run("export","run","--out","bundle")).ok);
+  const cases = readFileSync(join(cwd,"tickets","heldout.jsonl"),"utf8").trim().split("\n").map(JSON.parse);
+  const replay = spawnSync(python,["-I","predict.py",base],{
+    cwd:join(cwd,"bundle"), input:JSON.stringify(cases.map(c=>c.request.messages)),
+    encoding:"utf8",timeout:90000,env:{HF_HUB_OFFLINE:"1"},
+  });
+  assert.equal(replay.status,0,replay.stderr);
+  const answers = JSON.parse(replay.stdout);
+  assert.equal(answers.length,cases.length);
+  assert.ok(answers.every(a=>typeof a==="string"));
+  assert.ok(result.data.evaluation.heldout.exactMatches > 0);
+  assert.equal(cases.filter((c,i)=>answers[i]===c.response.choices[0].message.content).length,
+    result.data.evaluation.heldout.exactMatches);
+});
+
 for (const kind of ["classifier","lora"]) {
   test("train and reload " + kind + " without the CLI", {
     skip: process.platform === "win32" || (kind === "lora" && !base), timeout:360000,
