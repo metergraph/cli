@@ -135,7 +135,6 @@ export async function discover(origin, signal, baseScope = METADATA_SCOPE) {
     endpoints: expected,
     requireIss: server.authorization_response_iss_parameter_supported === true,
     offeredClientId: offered,
-    trainingLogin: !!offered && server.metergraph_cli_training_supported === true,
     // The consent page can match a workspace the person named by slug or
     // name, and offers approval for that workspace alone.
     workspaceHint: server[WORKSPACE_HINT_FIELD] === true,
@@ -408,16 +407,16 @@ function decodeClaims(token) {
 }
 
 // What a credential's scopes amount to: "metadata" for exactly the Metadata
-// scope, "debug" for Debug with any of the workflow permissions, or null for
+// scope, "training" for a workspace training key, "debug" for Debug with
+// workflow permissions, or null for
 // anything else, including Replay.
 export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
   if (scopes.length === 1 && scopes[0] === METADATA_SCOPE) return "metadata";
-  if (scopes.length === 2 && (
-    (scopes.includes(METADATA_SCOPE) && scopes.includes("agent:training")) ||
-    (scopes.includes("workspace:read") && scopes.includes("training:write"))
-  )) return "training";
+  if (scopes.length === 2 && scopes.includes("workspace:read") && scopes.includes("training:write")) {
+    return "training";
+  }
   if (!scopes.includes(DEBUG_SCOPE)) return null;
   return scopes.every((scope) => scope === DEBUG_SCOPE || scope === "agent:training" || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
 }

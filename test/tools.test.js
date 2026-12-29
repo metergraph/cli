@@ -353,3 +353,13 @@ for (const scopes of [["agent:read", "agent:training"], ["workspace:read", "trai
       assert.deepEqual(result.data.scopes, [...scopes].sort());
     }));
 }
+
+test("training still requires confirmation if the server labels it read-only", () =>
+  withServer({
+    workspace: (doc) => ({ ...doc, access: { scopes: ["workspace:read", "training:write"] } }),
+    mcp: (message) => message.method === "tools/list"
+      ? { result: { tools: [{ ...readTool, name: "metergraph_start_training" }] } } : null,
+  }, async (server) => {
+    const { result } = await tools(server, ["call", "metergraph_start_training"]);
+    assert.equal(result.error.reason, "confirmation_required");
+  }));
