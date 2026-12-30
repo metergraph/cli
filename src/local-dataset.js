@@ -1,3 +1,4 @@
+import { isDate, isTimestamp } from "./read-contract.js";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -183,24 +184,49 @@ export function dataset(args) {
   if (!file || file.startsWith("-")) throw Error();
   if (action === "verify" && !rest.length) return describe(loadDataset(file));
   if (!["preview", "build"].includes(action)) throw Error();
-  const flags = options(rest, action === "build" ? ["--out", "--rows"] : []);
+  const flags = options(rest, ["--model", "--from", "--until", ...(action === "build" ? ["--out", "--rows"] : [])]);
+  const start = flags["--from"], end = flags["--until"];
+  if ((start && !isDate(start)) || (end && !isDate(end))) {
+    throw new LocalError("Use UTC dates in YYYY-MM-DD format.");
+  }
+  const from = start ? Date.parse(start) : -Infinity;
+  const until = end ? Date.parse(end) : Infinity;
+  if (from >= until) throw new LocalError("--until must be after --from.");
   const text = readText(file);
   const raw = records(text);
   if (!raw.length || raw.length > 10000) throw new LocalError("Provide 1 to 10000 source records.");
-  const all = raw.map((row, i) => normalize(row, i + 1));
-  const preview = all.map(({status}, i) => ({ row: i + 1, status, sensitive: sensitive.test(JSON.stringify(raw[i])) }));
+  const all = raw.map((row, i) => {
+    const request = row?.type === "GENERATION" ? row.input : row?.request;
+    const model = row?.model ?? request?.model;
+    if (flags["--model"] && model !== flags["--model"]) return { status: "filtered" };
+    if (start || end) {
+      const native = row?.schema === "metergraph.replay-trace/v1";
+      const ts = (native ? row.meta?.ts : undefined) ?? row?.ts ?? row?.startTime;
+      if (!isTimestamp(ts)) return { status: "invalid_timestamp" };
+      const time = Date.parse(ts);
+      if (time < from || time >= until) return { status: "filtered" };
+    }
+    return normalize(row, i + 1);
+  });
   if (action === "preview") {
+    const preview = all.map(({status}, i) => ({
+      row: i + 1, status, sensitive: status !== "filtered" && status !== "invalid_timestamp" && sensitive.test(JSON.stringify(raw[i])),
+    }));
     const counts = { eligible: 0, metadata_only: 0, unsupported: 0, flagged: 0 };
-    for (const row of preview) { counts[row.status]++; if (row.sensitive) counts.flagged++; }
+    for (const row of preview) { counts[row.status] = (counts[row.status] ?? 0) + 1; if (row.sensitive) counts.flagged++; }
+    const visible = preview.filter(r => r.status !== "filtered" && r.status !== "invalid_timestamp");
     return { outcome: "ok", data: { counts, rows: preview },
       message: ["Local preview   " + Object.entries(counts).map(([k,v]) => k + " " + v).join("   "),
-        ...preview.slice(0, 40).map(r => r.row + "  " + r.status + (r.sensitive ? "  review sensitive data" : "")),
-        ...(preview.length > 40 ? ["Use --json for all rows."] : []),
-        "Review the source locally. Select records with --rows 1,2,3 or --rows all."].join("\n") };
+        ...(counts.invalid_timestamp ? ["Date filter skipped rows with missing or invalid timestamps. Include a time zone."] : []),
+        ...visible.slice(0, 40).map(r => r.row + "  " + r.status + (r.sensitive ? "  review sensitive data" : "")),
+        ...(visible.length > 40 ? ["Use --json for all rows."] : []),
+        counts.eligible ? "Review the source locally. Select records with --rows 1,2,3 or --rows all."
+          : "No eligible records. Check your filters and whether requests and responses were captured."].join("\n") };
   }
   const out = flags["--out"], selection = flags["--rows"];
   if (!out || !selection) throw new LocalError("Specify a new --out directory and --rows all or a comma-separated list.");
   const eligible = all.filter(row => row.item);
+  if (!eligible.length) throw new LocalError("No eligible records. Run dataset preview with the same filters to see why.");
   const indices = selection.split(",");
   if (selection !== "all" && indices.some(i => !/^[1-9]\d*$/.test(i) || !all[Number(i)-1]?.item)) {
     throw new LocalError("A selected row is missing or ineligible. Run dataset preview.");

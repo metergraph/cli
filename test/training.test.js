@@ -126,3 +126,46 @@ for (const kind of ["classifier","lora"]) {
     assert.equal((await run(...args,"--dry-run")).exit_code,2);
   });
 }
+
+test("preview and build use identical model and UTC bounds before splitting", async t => {
+  const {cwd,run} = await fixture(t);
+  const path = join(cwd,"input.json");
+  const rows = JSON.parse(readFileSync(path));
+  rows.forEach((row,i) => {
+    row.model = i % 2 ? "a" : "b";
+    row.startTime = i < 20 ? "2026-02-01T00:00:00Z" : "2026-02-02T00:00:00Z";
+  });
+  delete rows[1].startTime;
+  delete rows[0].output;
+  rows[3].startTime = "2026-01-31T16:00:00-08:00";
+  writeFileSync(path,JSON.stringify(rows));
+  const filters = ["--model","a","--from","2026-02-01","--until","2026-02-02"];
+  const preview = await run("dataset","preview","input.json",...filters);
+  assert.equal(preview.data.counts.eligible,9);
+  assert.equal(preview.data.counts.filtered,26);
+  assert.equal(preview.data.counts.invalid_timestamp,1);
+  assert.equal(preview.data.counts.metadata_only,0);
+  assert.equal(preview.data.rows[3].row,4);
+  assert.equal((await run("dataset","preview","input.json","--from","2026-02-30")).ok,false);
+  assert.equal((await run("dataset","build","input.json",...filters,"--rows","1","--out","bad")).ok,false);
+  assert.ok((await run("dataset","build","input.json",...filters,"--rows","all","--out","chosen")).ok);
+  const chosen = readFileSync(join(cwd,"chosen","cases.jsonl"),"utf8").trim().split("\n").map(JSON.parse);
+  assert.equal(chosen.length,9);
+  assert.ok(chosen.every(r=>r.model==="a" && Number(r.id)<20 && Number(r.id)>1));
+});
+
+test("date filters reject rolled dates and preserve source rows across chat formats", async t => {
+  const {cwd,run} = await fixture(t);
+  const chat = {request:{model:"desk",messages:[{role:"user",content:"private-sample"}]},
+    response:{choices:[{message:{role:"assistant",content:"ok"}}]}};
+  const native = {schema:"metergraph.replay-trace/v1", meta:{ts:"2026-03-01T00:00:00Z"},
+    request:{model:"desk",messages:[{role:"user",parts:[{type:"text",text:"hello"}]}]}, response:{text:"ok"}};
+  const rows = ["2026-02-30T00:00:00Z","2026-03-01T00:00:00","2026-03-01T01:00:00+01:00"]
+    .map(ts => ({...chat,ts}));
+  writeFileSync(join(cwd,"chat.json"), JSON.stringify([...rows,native]));
+  const flags = ["--from","2026-03-01","--model","desk"];
+  const preview = await run("dataset","preview","chat.json",...flags);
+  assert.deepEqual(preview.data.rows.map(r=>r.status),["invalid_timestamp","invalid_timestamp","eligible","eligible"]);
+  assert.equal((await run("dataset","preview","chat.json",...flags,"--until","2026-03-01")).ok,false);
+  assert.equal((await run("dataset","build","chat.json","--model","other","--rows","all","--out","none")).ok,false);
+});
