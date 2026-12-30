@@ -7,10 +7,11 @@ description: Route Metergraph setup by client, execution runtime and deployment,
 
 For custom model training on a workspace workload, use `metergraph-train`.
 
-For hosted access through the Claude plugin with bundled MCP, start with `metergraph-setup`
-and use its metadata-only connection. Stop after that workflow for connection
-or workspace questions. Continue with separate setup only for an explicit
-instrumentation or other deployment request.
+When using the Claude plugin, use its existing Metergraph connection for hosted
+access. If sign-in fails, reconnect. If no connection is configured, follow the manual steps in the
+[Agent Access guide](https://www.metergraph.dev/docs/guides/agent-access/).
+Use `metergraph-setup` when available for metadata-only workspace checks.
+Set up instrumentation or another deployment only when explicitly requested.
 
 Public setup: https://www.metergraph.dev/docs/guides/agent-access/
 Connection and troubleshooting: https://www.metergraph.dev/docs/guides/agent-access/
@@ -48,7 +49,7 @@ Ask for or confirm these non-secret choices. Do not guess from the agent brand:
 
 Use the routing below with those four choices. Follow the matching credential and client configuration instructions in the connection guide.
 
-In the Claude plugin with bundled MCP, setup is user-managed. Never install software,
+In the Claude plugin, setup is user-managed. Never install software,
 skills or servers or run setup commands for the user. Share the
 [first trace guide](https://www.metergraph.dev/docs/start/first-trace/) for application setup.
 
@@ -130,7 +131,7 @@ reducing them; a key with the Debug role needs a newer metergraph CLI there.
 
 ## MCP routes
 
-For the hosted plugin, use its bundled connection even when a shell is available.
+Prefer the Claude plugin’s configured connection even when a shell is available.
 Outside that plugin, reuse an existing connection. If the CLI cannot run,
 use the manual client instructions in the Agent Access guide below its opening
 prompt. Confirm the connection choice before configuring MCP. Use OAuth where
