@@ -280,3 +280,22 @@ test("known credentials matching an allowed receipt field name suppress all outp
     assert.equal(result.reason, "credential_in_metadata_response"); assert.equal(result.data, null);
   });
 });
+
+test("verify checks trace metadata even when the session can also read content", async () => {
+  const opts = options();
+  await withServer((r, n, origin) => ({ document: documentFor(origin, opts) }), async (server) => {
+    for (const access of ["workspace", "debug", "metadata"]) {
+      const session = async () => {
+        const result = await server.session();
+        result.session.access = access;
+        const agent = result.documents.capabilities.agent;
+        agent.trace_content = { ...agent.trace_metadata, content: true, privacy_class: "content",
+          required_scope: "agent:read", schema: "trace-debug/trace" };
+        return result;
+      };
+      const result = await runVerify(opts, { session });
+      if (access === "metadata") assert.equal(result.outcome, "verification_failed");
+      else assert.equal(result.outcome, "ok");
+    }
+  });
+});

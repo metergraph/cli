@@ -344,3 +344,30 @@ test("workspace text mismatch cannot echo a key and matching text pins it", asyn
     assert.equal(JSON.parse(run.stdout).data.workspace.match, true);
   });
 });
+
+const trainingWorkspace = (doc) => ({ ...doc, access: { scopes: ["workspace:read", "training:write"] } });
+
+test("tools accepts a workspace training key without Debug", () =>
+  withServer({ workspace: trainingWorkspace }, async (server) => {
+    const { result } = await tools(server, ["list"]);
+    assert.equal(result.ok, true, result.error?.reason);
+    assert.deepEqual(result.data.scopes, ["training:write", "workspace:read"]);
+  }));
+
+test("training still requires confirmation if the server labels it read-only", () =>
+  withServer({
+    workspace: trainingWorkspace,
+    mcp: (message) => message.method === "tools/list"
+      ? { result: { tools: [{ ...readTool, name: "metergraph_start_training" }] } } : null,
+  }, async (server) => {
+    const { result } = await tools(server, ["call", "metergraph_start_training"]);
+    assert.equal(result.error.reason, "confirmation_required");
+  }));
+
+test("tools accepts a workspace key with product and training permissions", () =>
+  withServer({ workspace: (doc) => ({ ...doc, access: { scopes: [
+    "workspace:read", "usage:read", "telemetry:write", "training:write",
+  ] } }) }, async (server) => {
+    const { result } = await tools(server, ["list"]);
+    assert.equal(result.ok, true, result.error?.reason);
+  }));

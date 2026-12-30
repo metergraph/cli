@@ -124,6 +124,7 @@ test("parses login and logout with explicit runtime, paths and flags", () => {
     workspace: workspace.toLowerCase(),
     workspaceText: null,
     role: "metadata",
+    defaultLogin: true,
     permissions: [],
     project: "my app",
     configDir: "my config",
@@ -143,6 +144,7 @@ test("parses login and logout with explicit runtime, paths and flags", () => {
   assert.equal(named.workspaceText, "Acme Prod");
   assert.equal(named.role, "debug");
   assert.deepEqual(named.permissions, ["agent:eval-write", "agent:analysis-run"]);
+  assert.equal(parseArgs(["login", "--json"]).runtime, "local");
   const defaults = parseArgs(["--json", "login", "--runtime", "cloud", "--signup"]);
   assert.equal(defaults.ok, true);
   assert.equal(defaults.origin, "https://app.metergraph.dev");
@@ -211,6 +213,7 @@ test("non-hosted setup requires an explicit origin and workspace and keeps opera
 test("rejects bad login and logout input without echoing it", () => {
   const cases = [
     [["login"], "missing_runtime"],
+    [["login", "--read-only"], "unknown_argument"],
     [["login", "--runtime", "sk-fake-2222222222222222"], "invalid_runtime"],
     [["login", "--runtime", "local", "--url", "https://user:hunter2@example.com"], "invalid_url"],
     [["login", "--runtime", "local", "--workspace", "hunter2\u0007"], "invalid_workspace"],

@@ -102,7 +102,7 @@ async function listTools(session, signal) {
       const hints = isObject(entry.annotations) ? entry.annotations : {};
       // Without annotations (an older service), a tool counts as one that
       // writes and calls out, so it is never called without --yes.
-      const readOnly = hints.readOnlyHint === true;
+      const readOnly = entry.name !== "metergraph_start_training" && hints.readOnlyHint === true;
       const openWorld = hints.openWorldHint !== false;
       tools.push({
         name: entry.name,

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { systemRoot } from "./auth-browser.js";
-import { AUTH_PATHS, SUPPORTED_PROFILES, isLoginScope } from "./constants.js";
+import { AUTH_PATHS, SUPPORTED_PROFILES, loginResource, isLoginScope } from "./constants.js";
 import { parseOrigin } from "./origin.js";
 
 // Per-user credential storage for the delegated Metadata OAuth grant. Only
@@ -224,7 +224,7 @@ export function validRecord(record) {
     record.schema_version === 1 &&
     origin === record.origin &&
     record.issuer === `${origin}${AUTH_PATHS.issuer}` &&
-    record.resource === `${origin}${AUTH_PATHS.resource}` &&
+    record.resource === `${origin}${loginResource(record.scope)}` &&
     SUPPORTED_PROFILES.includes(record.deployment_profile) &&
     typeof record.workspace_id === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(record.workspace_id) &&

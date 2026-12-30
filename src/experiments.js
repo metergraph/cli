@@ -29,7 +29,7 @@ import { deadline, failureOf, send, trapSignals } from "./transport.js";
 // and the agent:analysis-run grant (Allow analysis starts), from
 // --agent-token-file or METERGRAPH_AGENT_TOKEN, verified before it is used
 // for this one POST (auth-oauth.js checkStartWorkspace and
-// checkStartCapabilities). A saved sign in is Metadata only and never starts
+// checkStartCapabilities). This command never uses a saved login to start
 // one. Each start creates a new experiment, so a start that succeeded is not
 // retried.
 
@@ -384,7 +384,8 @@ function startNextAction(outcome, ctx, report) {
       kind: "use_experiment_start_key",
       url: keys,
       message:
-        "Starting an experiment needs a coding-agent key with the Debug role and Allow analysis starts, which " +
+        "With a workspace login, use metergraph tools call metergraph_start_experiment if available. " +
+        "The experiments start command needs a coding-agent key with the Debug role and Allow analysis starts, which " +
         "only a workspace owner can grant on the Keys page (or, on the customer-local bundle, with " +
         "bin/agent-key). Pass it with --agent-token-file or METERGRAPH_AGENT_TOKEN; " +
         "do not ask for it in chat. A start replays the sampled calls' captured prompts on each treatment's " +

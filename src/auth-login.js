@@ -32,7 +32,7 @@ import {
   withSlotLock,
   writeCredential,
 } from "./auth-store.js";
-import { AUTH_HTTP_TIMEOUT_MS, WORKFLOW_PERMISSIONS, loginScope } from "./constants.js";
+import { AUTH_HTTP_TIMEOUT_MS, FULL_LOGIN, isWorkspaceGrant, WORKFLOW_PERMISSIONS, workflowPermissions, loginScope } from "./constants.js";
 import { runDoctor } from "./doctor.js";
 import { agentKeyAction, classifyEnvironment } from "./environment.js";
 import { workspaceLabel, workspacePinned } from "./read-contract.js";
@@ -117,9 +117,11 @@ export async function runLogin(options, progress) {
     // nothing and opens no browser. Asking for others signs in again, for the
     // same workspace.
     const saved = bound === null ? null : readOrNull(store, bound.credential_slot, root);
-    if (bound !== null && !options.reconnect && saved?.scope === ctx.scope) {
+    const reuseWorkspace = options.defaultLogin && !options.ingestSetup && isWorkspaceGrant(saved?.scope);
+    if (bound !== null && !options.reconnect && (reuseWorkspace || saved?.scope === ctx.scope)) {
       const session = await sessionFor(bound, store, trap.signal, root);
       if (session.ok) {
+        if (reuseWorkspace) Object.assign(ctx, { scope: saved.scope, role: "workspace" });
         if (workspaceText !== null && !workspacePinned(session.documents.workspace?.workspace, workspaceText)) {
           return end("conflict", "bound_to_other_workspace", RECONNECT);
         }
@@ -216,9 +218,14 @@ async function authorize(options, ctx, cancel, progress, announce) {
   if (options.signup && ctx.profile !== "managed") return fail("unsupported", "signup_unsupported");
 
   let limit = deadline(AUTH_HTTP_TIMEOUT_MS, cancel);
-  const discovered = await discover(ctx.origin, limit.signal, ctx.scope.split(" ")[0]);
+  const discovered = await discover(ctx.origin, limit.signal, loginScope(options.role));
   if (!discovered.ok) return httpFailure(discovered, cancel);
   const { endpoints, requireIss, offeredClientId } = discovered;
+  if (discovered.fullAccess && options.defaultLogin && !options.ingestSetup) {
+    ctx.role = "workspace";
+    ctx.scope = FULL_LOGIN;
+    endpoints.resource = endpointsFor(ctx.origin, FULL_LOGIN).resource;
+  }
   const scopes = ctx.scope.split(" ");
   // The consent page can match a slug or name only where the service says
   // so. Without that, a slug is still checked after sign in, but a name,
@@ -273,7 +280,7 @@ async function authorize(options, ctx, cancel, progress, announce) {
       scopes,
       workspaceHint,
     });
-    const access = accessText(ctx) + (ctx.scope.includes(" ") ? ", which a workspace owner approves" : "");
+    const access = accessText(ctx) + (ctx.role === "debug" && ctx.scope.includes(" ") ? ", which a workspace owner approves" : "");
     const purpose = setupPkce === null ? `sign in with ${access}`
       : `sign in with ${access} and approve an ingest-only key for this project`;
     const seconds = Math.round(options.timeoutMs / 1000);
@@ -338,14 +345,15 @@ async function authorize(options, ctx, cancel, progress, announce) {
   const verified = await verifyContext(
     ctx.origin,
     grant.accessToken,
-    { profile: ctx.profile, workspaceId: grant.tenant, access: ctx.role === "debug" ? "read" : "metadata" },
+    { profile: ctx.profile, workspaceId: grant.tenant, access: ctx.role === "metadata" ? "metadata" : "read" },
     limit.signal,
   );
   if (!verified.ok) {
     if (cancel.aborted) return rejectGrant("authorization_failed", "cancelled");
     return rejectGrant(verified.outcome, verified.reason);
   }
-  if (ctx.role === "debug" && !sameScopes(ctx.scope, verified.scopes)) return rejectGrant("verification_failed", "scope_mismatch");
+  if (ctx.scope === FULL_LOGIN) ctx.scope = grant.scope;
+  if (ctx.role !== "metadata" && !sameScopes(ctx.scope, verified.scopes)) return rejectGrant("verification_failed", "scope_mismatch");
   const workspace = verified.documents.workspace?.workspace;
   if (workspaceText !== null && !workspacePinned(workspace, workspaceText)) {
     return rejectGrant("verification_failed", "workspace_mismatch");
@@ -506,6 +514,7 @@ function labelWithout(label, secrets) {
 
 // The role and permissions a sign in asks for, by the Keys page's labels.
 function accessText(ctx) {
+  if (ctx.role === "workspace") return "Full access, including paid actions where permitted";
   if (ctx.role !== "debug") return "the Metadata role";
   const labels = WORKFLOW_PERMISSIONS.filter(({ scope }) => ctx.scope.split(" ").includes(scope)).map(({ label }) => label);
   if (labels.length === 0) return "the Debug role";
@@ -529,7 +538,7 @@ function loginData(ctx, next) {
     workspace: ctx.workspaceId === null ? null : { id: ctx.workspaceId, ...ctx.workspaceLabel },
     access: {
       role: ctx.role,
-      permissions: Object.fromEntries(WORKFLOW_PERMISSIONS.map(({ field, scope }) => [field, ctx.scope.split(" ").includes(scope)])),
+      permissions: workflowPermissions(ctx.scope.split(" ")),
     },
     scopes: ctx.authenticated ? ctx.scope.split(" ").sort() : [],
     authenticated: ctx.authenticated,

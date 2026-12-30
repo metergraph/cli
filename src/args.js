@@ -702,10 +702,10 @@ function parseUrlOption(values) {
   return raw === undefined ? DEFAULT_ORIGIN : parseOrigin(raw);
 }
 
-// The runtime is required so a script states where the browser is. Cloud
+// JSON login defaults to local and still checks for remote execution. Cloud
 // runtimes are accepted here and handed off later, before any request.
 function parseLogin(values, flags, json, fail) {
-  const runtime = values["--runtime"];
+  const runtime = values["--runtime"] ?? (json ? "local" : undefined);
   if (runtime === undefined) return fail("missing_runtime", "--runtime is required. Use local.");
   if (!LOGIN_RUNTIMES.includes(runtime) && !HANDOFF_LOGIN_RUNTIMES.includes(runtime)) {
     return fail("invalid_runtime", "--runtime must be local, cloud or cloud-no-shell.");
@@ -743,6 +743,7 @@ function parseLogin(values, flags, json, fail) {
     origin,
     ...named,
     role,
+    defaultLogin: !values["--role"] && !flags.has("--signup"),
     permissions,
     project: paths.project,
     configDir: paths.configDir,
