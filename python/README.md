@@ -36,7 +36,7 @@ from `main` and picks one package. It follows the same
    builds the wheel and sdist, and checks their contents with
    `scripts/check_python_dist.py`;
 4. installs the wheel into a clean virtual environment and runs it;
-5. only if `publish` is true, waits for approval on the `pypi-release`
+5. only if `publish` is true, uses the `pypi-release`
    environment, verifies the checksums and publishes with PyPI trusted publishing
    and digital attestations.
 
@@ -66,5 +66,7 @@ anyone can register it.
 Before a publish, confirm the following settings are in place:
 
 - a trusted publisher, or pending publisher, exists for the package;
-- the `pypi-release` environment has required reviewers;
+- the `pypi-release` environment allows only the `main` branch, with no tag rules
+  or required reviewers. Starting the workflow with `publish=true` authorizes
+  publication once validation passes;
 - the repository variable `METERGRAPH_PYPI_PUBLISH_ENABLED` is `true`.

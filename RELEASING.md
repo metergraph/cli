@@ -19,7 +19,7 @@ schedule. It:
    existing version, any other status or a network failure stops the run;
 3. runs `npm test` and `npm run test:package` at that commit;
 4. packs the tarball and records its SHA-256;
-5. only if `publish` is true, waits for approval on the `npm-release` environment,
+5. only if `publish` is true, uses the `npm-release` environment,
    checks out the same commit again, verifies the checksum and runs
    `npm publish --provenance` for that exact tarball.
 
@@ -101,7 +101,9 @@ trusted publishing so that long lived tokens cannot publish it.
 Before an automated publish, confirm the following settings are still in place:
 
 - the [trusted publisher](#trusted-publishing) matches this repository and workflow;
-- the `npm-release` environment has required reviewers;
+- the `npm-release` environment allows only the `main` branch, with no tag rules
+  or required reviewers. Starting the workflow with `publish=true` authorizes
+  publication once validation passes;
 - the repository variable `METERGRAPH_CLI_PUBLISH_ENABLED` is `true`.
 
 Until all of these are done, leave `publish` false.

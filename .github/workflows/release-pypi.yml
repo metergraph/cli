@@ -5,8 +5,8 @@
 # package. commit_sha must equal the commit main pointed to when the run
 # started (GITHUB_SHA), because the PyPI attestation records that commit as
 # the source. The validate job always runs and produces checksummed
-# distributions. The publish job runs only when "publish" is true, waits for
-# approval on the protected "pypi-release" environment, and refuses to run
+# distributions. The publish job runs only when "publish" is true, uses
+# the main-only "pypi-release" environment, and refuses to run
 # until a maintainer sets the repository variable
 # METERGRAPH_PYPI_PUBLISH_ENABLED to "true" after the PyPI trusted publishers
 # are configured. No PyPI token is stored. See "Releasing to PyPI" in
