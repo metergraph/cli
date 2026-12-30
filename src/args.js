@@ -142,7 +142,7 @@ const USAGE_GROUPED = [
 // Options that take no value.
 const FLAGS = {
   pricing: new Set(["--batch"]),
-  login: new Set(["--read-only", "--signup", "--no-browser", "--reconnect", ...LOGIN_PERMISSIONS.map(([flag]) => flag)]),
+  login: new Set(["--signup", "--no-browser", "--reconnect", ...LOGIN_PERMISSIONS.map(([flag]) => flag)]),
   setup: new Set(["--no-browser", "--repair", "--signup", "--reconnect", "--skip-skill", "--confirm-prerequisites", "--no-repository"]),
   verify: new Set(["--open", "--no-browser"]),
   usage: new Set(["--today"]),
@@ -714,7 +714,6 @@ function parseLogin(values, flags, json, fail) {
   if (origin === null) return fail("invalid_url", INVALID_URL);
   const named = workspaceOption(values["--workspace"]);
   if (named === null) return fail("invalid_workspace", INVALID_WORKSPACE);
-  if (flags.has("--read-only") && values["--role"]) return fail("invalid_role", "Choose --read-only or --role.");
   const role = values["--role"] ?? "metadata";
   if (!LOGIN_ROLES.includes(role)) return fail("invalid_role", "--role must be metadata or debug.");
   const permissions = LOGIN_PERMISSIONS.filter(([flag]) => flags.has(flag)).map(([, scope]) => scope);
@@ -744,7 +743,7 @@ function parseLogin(values, flags, json, fail) {
     origin,
     ...named,
     role,
-    ...(values["--role"] ? {} : { accessLevel: flags.has("--read-only") ? "read_only" : "full" }),
+    defaultLogin: !values["--role"] && !flags.has("--signup"),
     permissions,
     project: paths.project,
     configDir: paths.configDir,

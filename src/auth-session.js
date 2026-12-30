@@ -142,7 +142,7 @@ async function refreshLocked(store, slot, binding, cancel, root) {
   if (current.expires_at - Date.now() > REFRESH_MARGIN_MS) return { ok: true, record: current };
 
   writeCredential(store, slot, { ...current, refresh_pending: true });
-  const endpoints = endpointsFor(binding.origin);
+  const endpoints = endpointsFor(binding.origin, current.scope);
   const limit = deadline(AUTH_HTTP_TIMEOUT_MS, cancel);
   const result = await refreshGrant(
     endpoints,

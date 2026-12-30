@@ -4,8 +4,7 @@ import {
   AGENT_CONTRACT_VERSION,
   AUTH_PATHS,
   DEBUG_SCOPE,
-  FULL_LOGIN,
-  READ_LOGIN,
+  loginResource,
   EXPERIMENT_START_KEY_SCOPES,
   EXPERIMENT_START_SCOPE,
   METADATA_SCOPE,
@@ -45,10 +44,10 @@ export const WORKSPACE_HINT_FIELD = "metergraph_workspace_hint_supported";
 // The server-authoritative check is GET /v1/agent/workspace.
 export const TENANT_CLAIM = "tenant_id";
 
-export function endpointsFor(origin) {
+export function endpointsFor(origin, scope) {
   return {
     origin,
-    resource: `${origin}${AUTH_PATHS.resource}`,
+    resource: `${origin}${loginResource(scope)}`,
     issuer: `${origin}${AUTH_PATHS.issuer}`,
     authorization: `${origin}${AUTH_PATHS.authorization}`,
     token: `${origin}${AUTH_PATHS.token}`,
@@ -137,7 +136,7 @@ export async function discover(origin, signal, baseScope = METADATA_SCOPE) {
     endpoints: expected,
     requireIss: server.authorization_response_iss_parameter_supported === true,
     offeredClientId: offered,
-    levels: !!offered && server.metergraph_cli_access_levels === true,
+    training: !!offered && server.metergraph_cli_training === true,
     // The consent page can match a workspace the person named by slug or
     // name, and offers approval for that workspace alone.
     workspaceHint: server[WORKSPACE_HINT_FIELD] === true,
@@ -409,18 +408,11 @@ function decodeClaims(token) {
   }
 }
 
-// What a credential's scopes amount to: "metadata" for exactly the Metadata
-// scope, "training" for a workspace training key, "debug" for Debug with
-// workflow permissions, or null for anything else, including Replay.
+// Workspace grants are checked against each advertised resource permission.
 export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
   if (scopes.length === 1 && scopes[0] === METADATA_SCOPE) return "metadata";
-  if (sameScopes(READ_LOGIN, scopes)) return "metadata";
-  if (sameScopes(FULL_LOGIN, scopes)) return "training";
-  if (scopes.length === 2 && scopes.includes("workspace:read") && scopes.includes("training:write")) {
-    return "training";
-  }
   if (scopes.includes("workspace:read") && scopes.every((scope) => /^[a-z-]+:(read|write)$/.test(scope) && !scope.startsWith("agent:"))) {
     return "workspace";
   }
@@ -567,7 +559,6 @@ export function checkCapabilities(body, { profile, workspaceId, access = "metada
       return stop("verification_failed", "scope_mismatch");
     }
     if (access === "debug") continue;
-    if (access === "training" && entry.required_scope === "training:write") continue;
     const sensitive =
       entry.content !== false ||
       entry.privacy_class !== "metadata" ||

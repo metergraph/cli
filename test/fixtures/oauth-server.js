@@ -136,6 +136,7 @@ export async function startOAuthServer(initial = {}) {
   const origin = `https://127.0.0.1:${server.address().port}`;
   const issuer = `${origin}/v1/oauth`;
   const resource = `${origin}/v1/agent/mcp`;
+  const audience = behavior.training ? `${origin}/v1` : resource;
   // Configures a pre-registered CLI client and offers its ID, as a service
   // does once an operator adds it. Its loopback redirect matches any port.
   function configureCliClient(clientId) {
@@ -285,7 +286,7 @@ export async function startOAuthServer(initial = {}) {
   }
 
   function offered() {
-    return behavior.cliClientId === null ? {} : { metergraph_cli_client_id: behavior.cliClientId, metergraph_cli_access_levels: behavior.levels };
+    return behavior.cliClientId === null ? {} : { metergraph_cli_client_id: behavior.cliClientId, metergraph_cli_training: behavior.training };
   }
 
   // Exact match, or any port on the registered loopback redirect for the
@@ -332,7 +333,7 @@ export async function startOAuthServer(initial = {}) {
       grantable(params.get("scope")) &&
       params.get("code_challenge_method") === "S256" &&
       /^[A-Za-z0-9_-]{43}$/.test(params.get("code_challenge") ?? "") &&
-      params.get("resource") === resource &&
+      params.get("resource") === audience &&
       (params.get("state") ?? "").length >= 32;
     if (!valid || behavior.authorize === "bad-request") {
       return send(response, 400, { error: "invalid_request", detail: "SYNTHETIC_BODY_MARKER" });
@@ -387,7 +388,7 @@ export async function startOAuthServer(initial = {}) {
   function issue(clientId, workspaceId, family, scope = METADATA) {
     const claims = behavior.claims({
       iss: issuer,
-      aud: resource,
+      aud: audience,
       sub: "synthetic-user",
       client_id: clientId,
       tenant_id: workspaceId,
@@ -414,7 +415,7 @@ export async function startOAuthServer(initial = {}) {
 
   function token(response, form) {
     const invalid = () => send(response, 400, { error: "invalid_grant", error_description: "SYNTHETIC_BODY_MARKER" });
-    if (form.get("resource") !== resource) return invalid();
+    if (form.get("resource") !== audience) return invalid();
     if (form.get("grant_type") === "authorization_code") {
       const code = state.codes.get(form.get("code"));
       state.codes.delete(form.get("code"));
@@ -653,7 +654,7 @@ const canStart = (grant) => grant.scopes?.includes("agent:analysis-run") === tru
 // or Debug with any of the workflow permissions.
 function grantable(value) {
   const read = "evaluations:read reports:read runs:read traces:read usage:read workspace:read";
-  if (value === read || value === read + " training:write") return true;
+  if (value === read + " training:write") return true;
   const scopes = (value ?? "").split(" ");
   if (new Set(scopes).size !== scopes.length) return false;
   if (scopes.length === 1 && scopes[0] === METADATA) return true;

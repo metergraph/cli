@@ -822,16 +822,15 @@ test("a rerun after losing workspace access fails closed and changes nothing", a
   });
 });
 
-test("normal login and read-only login use the advertised access levels", async () => {
-  await withServer({ cliClientId: "metergraph-cli", levels: true }, async (server) => {
-    for (const flags of [[], ["--read-only"]]) {
-      const box = sandbox();
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const { result } = await login(assert, box, server, flags);
-        assert.equal(result.ok, true, result.error?.reason);
-        assert.equal(result.data.scopes.includes("training:write"), !flags.length);
-      }
+test("normal login requests training on the API audience and reuses the grant", async () => {
+  await withServer({ cliClientId: "metergraph-cli", training: true, expiresIn: 45 }, async (server) => {
+    const box = sandbox();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { result } = await login(assert, box, server, []);
+      assert.equal(result.ok, true, result.error?.reason);
+      assert.ok(result.data.scopes.includes("training:write"));
     }
-    assert.equal(server.state.scopes.length, 2);
+    assert.equal(server.state.refresh.size, 2, "the API grant was refreshed");
+    assert.equal(server.state.scopes.length, 1);
   });
 });

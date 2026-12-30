@@ -179,7 +179,7 @@ const LOGIN_OPTIONS = [
     name: "--role",
     value: "ROLE",
     summary:
-      "metadata (default): usage, cost and trace questions, no captured content. debug: also reads captured " +
+      "metadata: usage, cost and trace questions, no captured content. debug: also reads captured " +
       "prompts and responses through Agent Access; the --allow-* options add workflow permissions to it.",
   },
   {
@@ -213,7 +213,7 @@ const LOGOUT_OPTIONS = [
 ];
 
 const LOGIN_USAGE =
-  "metergraph login --runtime local [--url ORIGIN] [--workspace SLUG] [--role metadata|debug] " +
+  "metergraph login [--runtime local] [--url ORIGIN] [--workspace SLUG] [--role metadata|debug] " +
   "[--allow-evaluation-writes] [--allow-evaluation-previews] [--allow-analysis-starts] [--project DIR] " +
   "[--config-dir DIR] [--timeout-ms N] [--signup] [--no-browser] [--reconnect] [--json]";
 const LOGOUT_USAGE = "metergraph logout [--project DIR] [--config-dir DIR] [--json]";
@@ -767,8 +767,9 @@ See docs/pricing.md for the supported contract, limitations and reference previe
     if (login) {
       lines.push(
         "Opens your browser on the service's own sign in and workspace consent pages, then",
-        "binds this project to the workspace you approve. The CLI receives a delegated grant",
-        `limited to the Metadata role (${METADATA_SCOPE}), or with --role debug to the Debug role and`,
+        "binds this project to the workspace you approve. On supported servers, login requests",
+        "workspace reads and model training. Training can send examples to providers and incur charges.",
+        `Use --role metadata for Metadata only (${METADATA_SCOPE}), or --role debug for Debug and`,
         "the workflow permissions the --allow-* options name, which only a workspace owner approves.",
         "It verifies the workspace, profile and scope with the service before saving anything. Your",
         "browser keeps its own sign in. Signing in again with another role or other permissions",

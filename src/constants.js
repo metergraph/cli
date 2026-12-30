@@ -84,8 +84,8 @@ export const WORKFLOW_DEPLOYMENT_CAPABILITY = "evaluations";
 
 // The scope login asks for and a saved sign in records: Metadata, or Debug
 // followed by the chosen workflow permissions in WORKFLOW_SCOPES order.
-export const READ_LOGIN = "evaluations:read reports:read runs:read traces:read usage:read workspace:read";
-export const FULL_LOGIN = READ_LOGIN + " training:write";
+export const CLI_LOGIN = "evaluations:read reports:read runs:read traces:read usage:read workspace:read training:write";
+export const loginResource = scope => scope === CLI_LOGIN ? "/v1" : AUTH_PATHS.resource;
 
 export function loginScope(role, permissions = []) {
   if (role !== "debug") return METADATA_SCOPE;
@@ -94,7 +94,7 @@ export function loginScope(role, permissions = []) {
 
 // Whether a saved sign in's scope is one login asks for, in that exact form.
 export function isLoginScope(scope) {
-  if ([METADATA_SCOPE, READ_LOGIN, FULL_LOGIN].includes(scope)) return true;
+  if ([METADATA_SCOPE, CLI_LOGIN].includes(scope)) return true;
   if (typeof scope !== "string") return false;
   const [first, ...rest] = scope.split(" ");
   return first === DEBUG_SCOPE && scope === loginScope("debug", rest);
