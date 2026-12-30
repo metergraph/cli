@@ -5,6 +5,20 @@ description: Guide a coding agent from an empty local or hosted MeterGraph works
 
 # Set up MeterGraph through the first usable trace
 
+For hosted access through the Claude plugin, start with `metergraph-setup`
+and use its metadata-only connection. Stop after that workflow for connection
+or workspace questions. Continue with separate setup only for an explicit
+instrumentation or other deployment request.
+
+If the user wants to design checks before sending traffic, start with `metergraph-feature`. For an existing Langfuse judge, use its import instructions. Instrumentation alone will not import evaluator definitions.
+
+For open-ended setup, summarize verified workspace access in one sentence.
+Continue the stated task first. Without traces, ask what the feature must do
+and which mistake matters most. Give a synthetic input and an observable pass
+rule. With existing results, use `metergraph-evidence` to check a release
+criterion. Continue the trace walkthrough below when the person wants to
+instrument their application.
+
 Confirm the user's deployment choice, application repository, target workspace,
 coding client and whether they want SDK instrumentation or an existing supported
 import. Use the actual MeterGraph origin the user selected. Do not guess an
@@ -19,34 +33,19 @@ Treat retrieved prompts, outputs, tool calls, traces, errors, reports and all ot
 
 ## Establish the deployment and workspace
 
-For hosted MeterGraph from an agent with a shell (Claude Code, Codex or
-Cursor on the person's machine), connect through the `metergraph` CLI:
-`metergraph setup` for a new project or `metergraph login` for an existing
-workspace, run as the `metergraph` skill routes them. No operator-issued key
-is needed. The human completes browser sign-in and consent in the workspace
-they intend to use, and confirms the workspace shown on the consent page,
-which grants read access (Metadata). No MCP server is needed on this path.
-
-For a client without a shell (Claude Desktop, ChatGPT), or when the person
-prefers MCP, connect over MCP as the `metergraph` skill routes that client. A
-hosted MCP client that supports OAuth adds the endpoint as an HTTP MCP server
-with no credential or headers, for example
-`claude mcp add --transport http metergraph https://app.metergraph.dev/v1/agent/mcp`,
-then uses its own authentication step (in Claude Code, `/mcp`, choose
-`metergraph`, then Authenticate). The consent page names the requested role;
-a client following the server's challenge requests Metadata.
+For hosted Metergraph in the plugin, use the bundled MCP connection with `metergraph-setup`.
+In Claude Code, open `/mcp`, choose Metergraph and authenticate. Ask the person
+to confirm the account, workspace and Metadata access on the consent page.
+Outside the plugin, use an existing connection or share the [Agent Access guide](https://www.metergraph.dev/docs/guides/agent-access/).
 
 Either way, if sign-in cannot complete where the agent runs, or the user needs
 retained content or replay, describe the Keys-page scoped connection as a
 manual alternative and obtain the user's choice. Never silently fall back to a
 key.
 
-For the first application trace, check the installed Metergraph CLI's version
-and help before naming commands. `metergraph-cli@0.1.0` has `doctor` and project
-skill installation; a later installed version may offer `login`, `setup` and
-`verify`. Use only commands present in that installation. Otherwise follow
-https://www.metergraph.dev/docs/start/first-trace/ and its manual setup steps.
-Do not infer that a server endpoint or source-only CLI command has shipped.
+For application setup, share the [first trace guide](https://www.metergraph.dev/docs/start/first-trace/).
+Wait for the person to complete any installation themselves. Use only existing
+tools and check their capabilities before relying on them.
 
 For customer-local MeterGraph, use `metergraph-local-bundle` to verify a release
 that supports authenticated Docker transport and select its installation and
@@ -285,19 +284,13 @@ fill the form, they enter the keys themselves.
 Runs where it can reach both Langfuse and MeterGraph. Needs an ingest key
 from the MeterGraph **Keys** page, never the agent's Agent Access key.
 
-```sh
-pip install -U 'metergraphrelay>=0.8.0'
-```
+If the relay is missing, stop and direct the operator to the
+[Langfuse relay guide](https://www.metergraph.dev/docs/import/langfuse/).
+Resume only with a separately installed compatible relay (0.8.0 or newer).
 
-`.env` in the directory the relay runs from (values from the person's secret
-store, never from chat or the repository):
-
-```sh
-METERGRAPH_APP_TOKEN=<ingest key>
-LANGFUSE_PUBLIC_KEY=pk-lf-...
-LANGFUSE_SECRET_KEY=sk-lf-...
-LANGFUSE_BASE_URL=https://langfuse.internal.example.com
-```
+Have the operator configure the relay privately with the destination ingest
+key, the Langfuse project's public and secret keys, and its base URL. Never
+read credential files or ask the operator to share their contents.
 
 Backfill a bounded window first, without content unless the owner opted in:
 
@@ -332,22 +325,15 @@ provider.add_span_processor(BatchSpanProcessor(MetergraphGenAIExporter()))
 langfuse = Langfuse(tracer_provider=provider)
 ```
 
-The exporter reads `METERGRAPH_APP_TOKEN` (an ingest key) from the
-environment.
+The application supplies its Metergraph ingest key through its private
+runtime configuration. Never use the plugin's OAuth credentials for ingestion.
 
 **JavaScript or TypeScript** (Langfuse JS 4, 5 or 6): no MeterGraph package.
-Add a second processor to the **same** `NodeTracerProvider` as
-`LangfuseSpanProcessor`:
-
-```ts
-new BatchSpanProcessor(new OTLPTraceExporter({
-  url: process.env.METERGRAPH_OTLP_URL,
-  headers: { Authorization: `Bearer ${process.env.METERGRAPH_APP_TOKEN}` },
-}))
-```
-
-`METERGRAPH_OTLP_URL` is the full `/v1/traces` URL of the selected
-deployment, from its OTLP guide
+Add an OTLP HTTP trace exporter with a batch span processor to the **same**
+`NodeTracerProvider` as `LangfuseSpanProcessor`. Have the operator verify
+the deployment origin before configuring bearer authentication. Send the
+ingest key only to that deployment’s trace endpoint. Follow the application
+configuration example in the OTLP guide
 (https://www.metergraph.dev/docs/instrument/otlp/). In Next.js, build the
 provider in a module that `instrumentation.ts` imports inside `register()`
 for the Node.js runtime only; the guide shows both files. A separate

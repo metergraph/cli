@@ -1,73 +1,97 @@
 {
   "manifest_version": 1,
   "repository": "metergraph/skills",
-  "commit": "e17b1bd8e021696eaa967529b982eb0371dc00c8",
+  "commit": "7fdcde8123e2c76b71970bc6249e8ff5d7b5d083",
   "skills": [
     {
       "name": "metergraph-analyze",
-      "sha256": "47d6abd05096e6232188e5ee6fb225de87961cdb59a57af0536c14e3b48fe3c5",
-      "size": 19165,
-      "revision": "sha256-47d6abd05096"
+      "sha256": "51139482b12f54947d1c1864a6607729ea3af9d7d7550bd66282708dde8424dd",
+      "size": 19012,
+      "revision": "sha256-51139482b12f"
     },
     {
       "name": "metergraph-candidates",
-      "sha256": "823d8a1905ce28fd6336208326fbda6196ac4550654614289d4fd3a8cd391582",
-      "size": 7353,
-      "revision": "sha256-823d8a1905ce"
+      "sha256": "8fd7c8997a4e9582f6fc0d89064aebcc60b015ede769207a37c76a79ef944d1a",
+      "size": 7222,
+      "revision": "sha256-8fd7c8997a4e"
     },
     {
       "name": "metergraph-evals",
-      "sha256": "c42ebeb9ec581cbf85eaeba54ede29792e3510578f25fef0bb23fa02e0dccf36",
-      "size": 10095,
-      "revision": "sha256-c42ebeb9ec58"
+      "sha256": "aea8bb555dd2b86f4d661b31b714e8e7f335f4be21eab6bda40a78bbc16ce810",
+      "size": 10177,
+      "revision": "sha256-aea8bb555dd2"
+    },
+    {
+      "name": "metergraph-evidence",
+      "sha256": "d798e511701ee75ffd99fedde832374886c3a7314cbeede8d69740998450d9ea",
+      "size": 3983,
+      "revision": "sha256-d798e511701e"
+    },
+    {
+      "name": "metergraph-feature",
+      "sha256": "195a8abaa696e1711511bcf3da72568c5a25cc10495b30eb5349070d0c438bc9",
+      "size": 4191,
+      "revision": "sha256-195a8abaa696"
     },
     {
       "name": "metergraph-investigate",
-      "sha256": "9ea5feec4456b675422aad5a707641f149abfb33aa3b1f6d69c9f85da30b9fc5",
-      "size": 23517,
-      "revision": "sha256-9ea5feec4456"
+      "sha256": "b97cb314fb9945c8b2fbbf56c2d9d77a9055fe78c431daa6b3657de0544100b3",
+      "size": 25874,
+      "revision": "sha256-b97cb314fb99"
     },
     {
       "name": "metergraph-iterate",
-      "sha256": "6f5824b0bc5852e561c1a37f0c9afee6859d7209f070d1a2651c9ae92d29a707",
-      "size": 8283,
-      "revision": "sha256-6f5824b0bc58"
+      "sha256": "422324b98c6aa2fc561f8cf4ce273d0816f1b75431d1ce14db0d8c2b833a226e",
+      "size": 8152,
+      "revision": "sha256-422324b98c6a"
     },
     {
       "name": "metergraph-local-bundle",
-      "sha256": "92be7403e9e1d8298a20f7790861f0616511289596a05debb97fa1833a6f0d8b",
-      "size": 14549,
-      "revision": "sha256-92be7403e9e1"
+      "sha256": "c35deb9ce8dd81aadb626ab1d7620b12cf97d4b485582d5c9385de520fc07be6",
+      "size": 14600,
+      "revision": "sha256-c35deb9ce8dd"
     },
     {
       "name": "metergraph-model-swap",
-      "sha256": "a509e1ac71d2d6656217211b4ad0be68993363518222abf90fb1ad35b214ae04",
-      "size": 12603,
-      "revision": "sha256-a509e1ac71d2"
+      "sha256": "00a22404e4b7c9a778da3a17e107840b6c918d2e664e037dff01d0f091b71113",
+      "size": 12472,
+      "revision": "sha256-00a22404e4b7"
     },
     {
       "name": "metergraph-onboarding",
-      "sha256": "ecdfeb4f638b31a4ff03b0adfcb71eaab0a70196c8458542e7d4e86cf767c4d0",
-      "size": 24250,
-      "revision": "sha256-ecdfeb4f638b"
+      "sha256": "39c1b96dc5618ba91e85a316ab8c33d7818f29b5e21b6f028a1607d96dcfaa05",
+      "size": 24362,
+      "revision": "sha256-39c1b96dc561"
     },
     {
       "name": "metergraph-price-check",
-      "sha256": "0b76553968d83a2ef7e93d3249cf689cc17cf4482fd70df94f1d0a0cd39e85d8",
-      "size": 12702,
-      "revision": "sha256-0b76553968d8"
+      "sha256": "f664ff00282c30537448d4c0fd398553ca318a2826b3acc7683bccbbff1777f6",
+      "size": 12459,
+      "revision": "sha256-f664ff00282c"
     },
     {
       "name": "metergraph-report",
-      "sha256": "cdf21b4dcc3b11a9a3fad94a6dcfc6596b1c67937e2cf5ea4176b098f7163bdc",
-      "size": 8471,
-      "revision": "sha256-cdf21b4dcc3b"
+      "sha256": "076e2a0799d99f5c50a2faf65f90ae332c158bc064dea7661bb25843037337ff",
+      "size": 8441,
+      "revision": "sha256-076e2a0799d9"
+    },
+    {
+      "name": "metergraph-setup",
+      "sha256": "dcc7953cd7709507a239a3a2302f32643bfbc9de9864d0c7713a3279ecdd20b0",
+      "size": 2552,
+      "revision": "sha256-dcc7953cd770"
+    },
+    {
+      "name": "metergraph-train",
+      "sha256": "ce451d3796997e234a91eaf5f098c2563f89355d89d8b297e7fa497ba842892f",
+      "size": 4611,
+      "revision": "sha256-ce451d379699"
     },
     {
       "name": "metergraph-workloads",
-      "sha256": "83c2b7372ec39d7c59fb2ef148781f321b0511655c5348c9109c9a297bee2be5",
-      "size": 9842,
-      "revision": "sha256-83c2b7372ec3"
+      "sha256": "30c26ff370836cff1c6566227f58b42ae4a5e5a3e9e877d0fa42fcc82fbcebd6",
+      "size": 9711,
+      "revision": "sha256-30c26ff37083"
     }
   ]
 }

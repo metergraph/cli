@@ -5,6 +5,13 @@ description: Route Metergraph setup by client, execution runtime and deployment,
 
 # Use Metergraph with your agent
 
+For custom model training on a workspace workload, use `metergraph-train`.
+
+For hosted access through the Claude plugin, start with `metergraph-setup`
+and use its metadata-only connection. Stop after that workflow for connection
+or workspace questions. Continue with separate setup only for an explicit
+instrumentation or other deployment request.
+
 Public setup: https://www.metergraph.dev/docs/guides/agent-access/
 Connection and troubleshooting: https://www.metergraph.dev/docs/guides/agent-access/
 Documentation index, every public page with a one-line summary: https://www.metergraph.dev/llms.txt
@@ -41,40 +48,19 @@ Ask for or confirm these non-secret choices. Do not guess from the agent brand:
 
 Use the routing below with those four choices. Follow the matching credential and client configuration instructions in the connection guide.
 
-For a first application trace, check the installed CLI's version and help before
-using it. `metergraph-cli@0.1.0` supports `doctor` and project skill
-installation; later versions may also offer `login`, `setup` and `verify`.
-Use those commands only if the installed package lists them. Install this skill
-with whichever the installed CLI lists, `metergraph setup --client <client>` or
-`metergraph skill install --client <client> --runtime local`, not by copying this
-file into the project: the CLI never replaces a skill file it did not install. Pass `--skip-skill` to `setup` when the person chose not to
-install the skill. Use the [first
-trace guide](https://www.metergraph.dev/docs/start/first-trace/) for steps the
-package does not support. A CLI login or health probe alone does not prove
-application traffic. Verification needs an exact trace or request ID from an
-application invocation, its time window and the intended workspace.
+For new projects or missing software, share the [first trace guide](https://www.metergraph.dev/docs/start/first-trace/)
+and wait for the person to complete the prerequisites. Never install software,
+skills or servers, or run a setup command on their behalf. Use only existing
+tools. Verify application traffic with a real trace or request ID, its time
+window and the expected workspace. A successful login alone is insufficient.
 
-`login` and `setup` on an authenticated HTTPS deployment need the person to approve in a browser on this machine. The customer-local Docker migration below overrides this browser flow. If the
-installed CLI lists exit code 18 `action_required` in `metergraph --help`,
-`metergraph help exit-codes`, `metergraph help login` or `metergraph help setup`,
-run them with `--json --no-browser`. When a step needs approval, the command exits 18 within
-seconds. Show `data.next_action.url` to the person and ask them to approve; a
-background process waits for the approval. After they approve, run the same command
-again. A new project takes three runs: sign in, ingest approval, then a final check.
-An older CLI exits 6 `no_browser_requires_terminal` instead. Then the person has to
-run setup in their own terminal.
+For an existing CLI login that requires consent, let the person approve in
+their browser. Respect the deployment and URL checks above. Customer-local
+Docker deployments require the authenticated channel below.
 
-Repository identity is optional for capture but keeps traces attributable when
-several repositories share a workspace. If the installed CLI's `setup` help lists
-`--repository`, setup records `owner/name` from the git remote in a committed
-`.metergraph/config.json` when none exists, reports a different existing value
-instead of changing it, and skips this with `--no-repository`. Otherwise, with the
-person's agreement, add `.metergraph/config.json` containing
-`{"version": 2, "repository": "owner/name"}`; it holds no secret, so show the diff
-and let them commit it. For several repositories, run setup once per repository,
-pass the same `--workspace <slug>` each time, and give each repository its own
-identity. The SDK warning that repository identity is not configured does not
-stop capture.
+Repository identity is optional for capture. For multiple repositories sharing
+one workspace, confirm each repository has the correct owner and name before
+attributing traces. Do not change project configuration without approval.
 
 ## Pick the CLI path for where the agent runs
 
@@ -84,10 +70,10 @@ access from the `METERGRAPH_AGENT_TOKEN` environment variable. Use one sequence:
 
 | Where the agent runs | Sequence |
 |---|---|
-| Local shell, hosted, new workspace | `metergraph setup --runtime local --client <client> --json --no-browser`, rerun after each approval, then `metergraph status --json`. Add `--signup` for a person with no hosted account. |
+| Local shell, hosted, new workspace | Share the first trace guide above. Once the person is connected, verify the workspace with the bundled MCP connection or an existing CLI. |
 | Local shell, hosted, existing workspace | `metergraph login --runtime local --workspace <slug> --json --no-browser`, then `metergraph status --json`. |
 | Local shell, customer-local | Use `metergraph-local-bundle` with an explicitly selected verified installation and local Docker context. Every credential-bearing request requires its authenticated Docker channel. Existing HTTP login/setup clients stop; do not open local browser consent or invent client transport flags. |
-| Local shell, customer-owned AWS | Use the installed CLI's documented `byoc` setup at the customer's independently confirmed HTTPS origin. Follow its prerequisite handoff and verify workspace identity. Without `--deployment`, setup and login go to the hosted service. |
+| Local shell, customer-owned AWS | Share the [AWS guide](https://www.metergraph.dev/docs/self-host/aws/). Wait for the operator, then verify the workspace at the independently confirmed HTTPS origin. |
 | Local container (Docker, local dev container) | Follow the deployment-specific route. A container or available key does not make a host HTTP listener trusted. |
 | SSH, Codespaces, Gitpod, Cloud Shell, remote dev container, CI: reachable hosted HTTPS or customer-owned AWS HTTPS | The person signs in (or signs up, on the hosted service only) on their own device, opens the Keys page of the deployment and workspace the agent should read, creates a coding-agent key with Metadata access, and saves it in this environment's secret settings, or as a CI secret, named `METERGRAPH_AGENT_TOKEN`. Then run `metergraph status --json` and `metergraph usage --json`. Add `--workspace <slug>` to make a key for another workspace fail. For a non-hosted deployment, pass `--url <origin>` (or set `METERGRAPH_URL`) with its address. |
 | Any runtime: open-source self-hosted server | The CLI read commands do not support the open-source server; use its MCP route (below). There are no accounts and no Keys page: the operator gives the person one of the server's `MG_AGENT_TOKENS` values for the client's private MCP settings. |
@@ -100,8 +86,7 @@ one. An installed CLI that accepts only an ID rejects a slug
 it: from `metergraph context --json` (`data.workspace.id`) once signed in, or
 from `./bin/status` on the customer-local bundle. Before a first hosted sign
 in, leave `--workspace` out and confirm the workspace by name on the consent
-page and in `metergraph status --json`. Otherwise say the step needs a newer
-metergraph CLI (installed separately from a verified release).
+page and in `metergraph status --json`. Otherwise stop and share the first trace guide.
 
 `.metergraph/project.json` names the deployment origin and workspace ID. In a
 public repository, keep it untracked (for example in `.gitignore`) and do not
@@ -125,7 +110,7 @@ usage windows are UTC days; plain `usage --days N` is the last N x 24 hours,
 rolling. `metergraph-investigate` covers the rest. A deployment without grouped
 usage exits 14 with a `next_action` that names the read it supports.
 
-When `login`, `setup` or a read cannot finish where it runs, it prints
+When `login` or a read cannot finish where it runs, it prints
 `data.next_action`. Follow it: `use_agent_key` lists the person's steps and the
 commands to run afterwards; `replace_agent_key`, `use_metadata_only_key` and
 `use_workspace_key` mean the key was refused, was broader than Metadata, or
@@ -136,32 +121,28 @@ is separate from the application's ingest key and never replaces it. A CLI
 whose help does not list `tools` refuses Debug and Replay keys rather than
 reducing them; a key with the Debug role needs a newer metergraph CLI there.
 
-## MCP routes, for clients without a shell
+## MCP routes
 
-An agent with a shell reads through the CLI path above and needs no MCP
-server: Claude Code, Codex and Cursor on the person's machine all take it. The
-MCP server reaches the same tools with the same credential. Offer this table
-only when the client has no shell (Claude Desktop, ChatGPT, a cloud agent
-without a shell), when the person asks for MCP, or for the open-source server,
-which the CLI does not read.
+For the hosted plugin, use its bundled connection even when a shell is available.
+For a standalone skill, use an existing connection or share the Agent Access
+guide and wait for the person to connect. Never add a server on their behalf.
 
 | Client and runtime | Hosted | Customer-local bundle | Customer AWS | Open source self-hosted |
 | --- | --- | --- | --- | --- |
-| Claude Code or Codex on the customer machine | Keyed HTTP at `https://app.metergraph.dev/v1/agent/mcp` | Authenticated Docker channel only when a released client documents it; legacy host HTTP MCP is unavailable | Keyed HTTP at the customer's reachable installation address | Static `MG_AGENT_TOKENS` bearer at the OSS server address, normally `http://localhost:8787/v1/agent/mcp` |
+| Claude Code or Codex on the customer machine | Hosted OAuth at `https://app.metergraph.dev/v1/agent/mcp` | Authenticated Docker channel only when a released client documents it; legacy host HTTP MCP is unavailable | Keyed HTTP at the customer's reachable installation address | Static `MG_AGENT_TOKENS` bearer at the OSS server address, normally `http://localhost:8787/v1/agent/mcp` |
 | Cursor on the customer machine | Project skill supported; MCP connection not validated in this guide | Project skill supported; MCP connection not validated in this guide | Project skill supported; MCP connection not validated in this guide | Project skill supported; MCP connection not validated in this guide |
-| Claude Desktop remote connector on an individual account | Custom connector with a scoped bearer key if Request headers are available for the account; verify tools before claiming success | Cannot reach localhost from Anthropic's cloud | Default private installation is unreachable from Anthropic's cloud; no validated public route in this guide | Cannot reach localhost from Anthropic's cloud |
+| Claude Desktop remote connector on an individual account | Hosted OAuth with Metadata access | Cannot reach localhost from Anthropic's cloud | Default private installation is unreachable from Anthropic's cloud; no validated public route in this guide | Cannot reach localhost from Anthropic's cloud |
 | Claude Desktop local MCP | Separate local extension required; not supported by this guide | Docker does not install a host extension | Separate local extension required; not supported by this guide | Docker does not install a host extension |
 | ChatGPT MCP app or cloud execution | Separate cloud client configuration; not supported by this guide | Cannot reach localhost | Default private installation is unreachable | Cannot reach localhost |
 
-For Cursor, the published CLI can install a project skill with
-`metergraph skill install --client cursor --runtime local` when installed.
-Confirm Cursor discovers the skill. Installing it does not sign in: Cursor's
-agent reads through the CLI once `metergraph status --json` reports the
-intended workspace. Only a Cursor MCP connection is untested in this guide;
-mention that only when the person asks for MCP. Use the first trace guide for
-instrumentation.
+For Cursor with an existing CLI connection, verify the intended workspace
+with `metergraph status --json`. Cursor MCP is untested in this guide.
 
-For hosted Claude Desktop on an individual account, guide the human through Customize → Connectors → Add custom connector with `https://app.metergraph.dev/v1/agent/mcp`. They create a coding-agent key in the intended hosted workspace. If Request headers are available, choose No sign-in and enter a required header named `Authorization` with value `Bearer <key>` in the connector's private settings, never in chat. Request headers are in beta and may be unavailable for the account; do not claim the route works without them. They must enable the connector in a conversation. Team and Enterprise connectors may share fixed credentials across users, so do not put one person's workspace key in a shared connector. Do not present OAuth server code, a tool listing, local CLI installation or a saved configuration as connection success. Do not invent a released plugin, extension, tunnel or signup path. If a route is blocked, name the blocker and offer Claude Code or Codex on the person's machine, reading through the CLI, or the hosted deployment as appropriate. Do not expose localhost publicly or disable authentication as a workaround.
+On Claude Desktop, ask the person to authenticate the hosted connection
+in their connector settings. Check the account, intended workspace and
+Metadata access on the consent page. Verify with `metergraph_get_workspace_context`
+before reporting success. Never put a personal key in a shared connector,
+expose localhost publicly or disable authentication.
 
 For a fresh hosted workspace, first ask whether the human already has a Metergraph account and workspace. Direct them to https://app.metergraph.dev/ and the signup, invitation or sign-in flow actually offered. The hosted UI can offer "Get a free API key" for self-service signup, but do not assume that button or a workspace invitation is available to everyone. If access is unavailable, direct them to their workspace owner or Metergraph. Confirm the workspace before creating a coding-agent key.
 
@@ -236,14 +217,12 @@ installed; it walks the whole workflow and hands each stage to its own skill.
 It needs the Debug role plus Allow evaluation writes, Allow evaluation previews
 and Allow analysis starts, which only a workspace owner grants; that skill
 checks for them before it starts and says how to get them on each deployment.
-If it is not installed, offer to install the skills (a separate verified
-installation from the skills repository, or in Claude Code and Claude Desktop
-the plugin marketplace `metergraph/skills`) rather than improvising the
-analysis steps.
+If that skill is unavailable, share the [Agent Access guide](https://www.metergraph.dev/docs/guides/agent-access/)
+and stop instead of improvising the analysis.
 
 ## When already connected: bounded investigation
 
-Read through the `metergraph` CLI when the agent has a shell and the CLI can read the workspace. Its typed reads (`usage`, `routes`, `traces`) return the same Metadata evidence as the tools in far fewer tokens, and when `metergraph --help` lists `tools`, `metergraph tools call <tool> --args '<json object>' --json` reaches every other Agent Access tool (incidents, ingestion health, reports, retained content and replay); a tool that writes, starts work or calls a provider also needs `--yes`, added only after the person approves that exact call. The MCP server reaches the same tools in clients with no shell. Being connected means either one: never tell the person one is missing when the other works, and stop for setup only when neither can read the workspace.
+Outside the hosted plugin, read through the existing `metergraph` CLI when the agent has a shell and the CLI can read the workspace. Its typed reads (`usage`, `routes`, `traces`) return the same Metadata evidence as the tools in far fewer tokens, and when `metergraph --help` lists `tools`, `metergraph tools call <tool> --args '<json object>' --json` reaches every other Agent Access tool (incidents, ingestion health, reports, retained content and replay); a tool that writes, starts work or calls a provider also needs `--yes`, added only after the person approves that exact call. The MCP server reaches the same tools in clients with no shell. Being connected means either one: never tell the person one is missing when the other works, and stop for setup only when neither can read the workspace.
 
 1. Confirm the workspace and what it offers. With the CLI: `metergraph status --json` (continue when `data.authenticated` is true and `data.workspace.match` is true. When `match` is null because no workspace was pinned, name the workspace it reached by name and slug (`metergraph context --json`) and continue only after the person confirms it is the one they mean. Otherwise follow `data.next_action`) and `metergraph capabilities --json`. With MCP: `metergraph_get_workspace_context`, then `metergraph_get_capabilities`. Verify the intended workspace, deployment profile, available reads, required scopes and privacy classes. A wrong workspace or failed authorization on one path is a reason to use the other path when it can read the intended workspace; stop when neither can, or when the capability the question needs is unavailable.
 2. Confirm the question, route and explicit UTC time window. Choose the smallest available read, and always pass `--json` to the CLI: grouped usage (`metergraph usage --group-by ... --json`, or `metergraph_get_usage_aggregates`) or `metergraph usage --days N --json` / route metadata for aggregate questions, `metergraph traces --days N --limit 1 --json` with `--route` when known and `--status error` only for a failed trace (or `metergraph_query_traces` with a small limit, which also takes an exact trace or request ID) for a failed or anomalous trace, and the incidents tool for known anomalies. Check that `metergraph help <command>` lists an option before using it; when it does not, call the matching tool through `metergraph tools call` or MCP, whichever this agent has. Follow cursors only within the agreed bound. Never request generic SQL or unbounded data.

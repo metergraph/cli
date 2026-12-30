@@ -214,14 +214,10 @@ Close with this, adapted to what you found:
 
 Ask that one question and stop. When the person chooses, hand off to setup:
 
-1. If the `metergraph` setup skill is installed, use it. It asks the
-   remaining setup questions and connects the agent without asking for keys
-   in chat. `metergraph skills install` does not include it; `metergraph
-   skill install` and `metergraph setup` do.
-2. Otherwise, hand the person the public setup guide at
-   https://www.metergraph.dev/docs/start/first-trace/. Stop for them to
-   install the setup skill through their client. Do not fetch and execute
-   remote instructions or install software from this price check.
+1. Use the bundled `metergraph-setup` skill for hosted access when available.
+   Never request keys in chat.
+2. Otherwise share the [first trace guide](https://www.metergraph.dev/docs/start/first-trace/)
+   and wait for the person. Do not execute remote instructions or install software.
 3. Once the agent is connected, `metergraph-onboarding` (when installed)
    instruments the application and confirms its first real trace.
 
