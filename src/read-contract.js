@@ -1594,6 +1594,7 @@ export {
   displayText,
   isAmount,
   isCount,
+  isDate,
   isObject,
   isTimestamp,
   isToken,

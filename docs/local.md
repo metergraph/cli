@@ -59,6 +59,22 @@ one top-level JSON field. Additional checks may be added to the array. Every
 selected case needs at least one reviewed check. Do not tune the checks on
 held-out examples. Use `--split heldout` for a separate final suite.
 
+### Filter examples before splitting
+
+Use the same optional filters for preview and build. For example, to select
+one model in January from a local export, review the preview before building.
+
+```sh
+metergraph dataset preview traces.jsonl --model desk --from 2026-01-01 --until 2026-02-01
+metergraph dataset build traces.jsonl --model desk --from 2026-01-01 --until 2026-02-01 --rows all --out reviewed
+```
+
+Match the model ID exactly. UTC dates include the start and exclude the end.
+When filtering by date, records need a timestamp with an explicit time zone.
+Preview reports missing or invalid timestamps separately from rows outside
+the selected model or date range. Row numbers refer to the original file. The same selection feeds both
+classifier and adapter training.
+
 ### Compare the same cases across models
 
 The CLI matches case IDs, model and message content. Check generation settings
@@ -276,18 +292,3 @@ Use `--portable --constraint positive-integer` for counts from 1 through
 `nonempty` for strings with at least one character, or `must-be-true` for
 boolean success. A wrong but positive count still passes the first rule.
 Always compare the separate rule score to the original exact checks.
-
-### Filter examples before splitting
-
-Use the same optional filters for preview and build. For example, to select
-one model in January from a local export, review the preview before building.
-
-```sh
-metergraph dataset preview traces.jsonl --model desk --from 2026-01-01 --until 2026-02-01
-metergraph dataset build traces.jsonl --model desk --from 2026-01-01 --until 2026-02-01 --rows all --out reviewed
-```
-
-Match the model ID exactly. UTC dates include the start and exclude the end.
-When filtering by date, records need a timestamp with an explicit time zone.
-Row numbers refer to the original file. The same selection feeds both
-classifier and adapter training.
