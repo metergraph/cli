@@ -48,7 +48,7 @@ export async function runVerify(options, dependencies = {}) {
     known = sessionResult.knownCredentials;
     const session = sessionResult.session;
     const ctx = {
-      origin: session.origin, workspaceId: session.workspaceId, profile: session.profile,
+      access: session.access, origin: session.origin, workspaceId: session.workspaceId, profile: session.profile,
       workspaceLabel: workspaceLabel(sessionResult.documents?.workspace?.workspace),
     };
     const capabilities = capabilitySummary(sessionResult.documents.capabilities, ctx, new Set());

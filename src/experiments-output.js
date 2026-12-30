@@ -12,7 +12,7 @@ const MESSAGES = {
     "Nothing was read or started.",
   experiment_start_key_required:
     "Starting an experiment needs a coding-agent key with the Debug role and Allow analysis starts, in " +
-    "--agent-token-file or METERGRAPH_AGENT_TOKEN. A saved sign in is Metadata only. " +
+    "--agent-token-file or METERGRAPH_AGENT_TOKEN. With a saved login, check metergraph tools list for metergraph_start_experiment. " +
     "Nothing was sent.",
   experiment_start_not_granted:
     "This key cannot start experiments: it needs Debug access and the Allow analysis starts grant from a " +

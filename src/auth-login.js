@@ -32,7 +32,7 @@ import {
   withSlotLock,
   writeCredential,
 } from "./auth-store.js";
-import { AUTH_HTTP_TIMEOUT_MS, FULL_LOGIN, isWorkspaceGrant, WORKFLOW_PERMISSIONS, loginScope } from "./constants.js";
+import { AUTH_HTTP_TIMEOUT_MS, FULL_LOGIN, isWorkspaceGrant, WORKFLOW_PERMISSIONS, workflowPermissions, loginScope } from "./constants.js";
 import { runDoctor } from "./doctor.js";
 import { agentKeyAction, classifyEnvironment } from "./environment.js";
 import { workspaceLabel, workspacePinned } from "./read-contract.js";
@@ -117,13 +117,11 @@ export async function runLogin(options, progress) {
     // nothing and opens no browser. Asking for others signs in again, for the
     // same workspace.
     const saved = bound === null ? null : readOrNull(store, bound.credential_slot, root);
-    if (options.defaultLogin && !options.ingestSetup && !options.reconnect && isWorkspaceGrant(saved?.scope)) {
-      ctx.scope = saved.scope;
-      ctx.role = "workspace";
-    }
-    if (bound !== null && !options.reconnect && saved?.scope === ctx.scope) {
+    const reuseWorkspace = options.defaultLogin && !options.ingestSetup && isWorkspaceGrant(saved?.scope);
+    if (bound !== null && !options.reconnect && (reuseWorkspace || saved?.scope === ctx.scope)) {
       const session = await sessionFor(bound, store, trap.signal, root);
       if (session.ok) {
+        if (reuseWorkspace) Object.assign(ctx, { scope: saved.scope, role: "workspace" });
         if (workspaceText !== null && !workspacePinned(session.documents.workspace?.workspace, workspaceText)) {
           return end("conflict", "bound_to_other_workspace", RECONNECT);
         }
@@ -540,7 +538,7 @@ function loginData(ctx, next) {
     workspace: ctx.workspaceId === null ? null : { id: ctx.workspaceId, ...ctx.workspaceLabel },
     access: {
       role: ctx.role,
-      permissions: Object.fromEntries(WORKFLOW_PERMISSIONS.map(({ field, scope }) => [field, ctx.scope.split(" ").includes(scope)])),
+      permissions: workflowPermissions(ctx.scope.split(" ")),
     },
     scopes: ctx.authenticated ? ctx.scope.split(" ").sort() : [],
     authenticated: ctx.authenticated,

@@ -144,6 +144,7 @@ test("parses login and logout with explicit runtime, paths and flags", () => {
   assert.equal(named.workspaceText, "Acme Prod");
   assert.equal(named.role, "debug");
   assert.deepEqual(named.permissions, ["agent:eval-write", "agent:analysis-run"]);
+  assert.equal(parseArgs(["login", "--json"]).runtime, "local");
   const defaults = parseArgs(["--json", "login", "--runtime", "cloud", "--signup"]);
   assert.equal(defaults.ok, true);
   assert.equal(defaults.origin, "https://app.metergraph.dev");

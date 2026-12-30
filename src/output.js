@@ -367,7 +367,7 @@ export const READ_HELP = Object.freeze([
     summary:
       "Show whether this project is configured, the service is reachable and reports the bound deployment " +
       "profile, and the grant is verified for the bound workspace, with its Metadata capabilities. Reports " +
-      "the credential's role (Metadata or Debug) and its workflow permissions (Allow evaluation writes, Allow " +
+      "the credential's role (Metadata, Debug or workspace access) and its workflow permissions (Allow evaluation writes, Allow " +
       "evaluation previews, Allow analysis starts) in data.access, and how to grant them. " +
       "Never claims application traffic is verified.",
     options: [...READ_BASE_OPTIONS, JSON_OPTION],
@@ -577,7 +577,7 @@ export function helpData(topic, action = null) {
       {
         name: "login",
         summary:
-          "Sign in through the browser and bind this project to one verified workspace with a Metadata-only grant. " +
+          "Sign in through the browser and bind this project to one verified workspace. Request Full access where supported. " +
           "Does not create an application ingest key; no manual API key is required.",
         options: LOGIN_OPTIONS,
       },

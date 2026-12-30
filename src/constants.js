@@ -64,19 +64,20 @@ export const LOGIN_MIN_TIMEOUT_MS = 1000;
 export const LOGIN_MAX_TIMEOUT_MS = 900000;
 export const AUTH_HTTP_TIMEOUT_MS = 15000;
 
-// The scope sign in requests. It never asks for agent:read (Debug) or
-// agent:replay, and never falls back to them.
+// Metadata remains the default for older servers and setup.
 export const METADATA_SCOPE = "agent:metadata";
-// The Debug role and the workflow permissions an owner adds to it, by the
-// names the Keys page uses. Writing and testing evaluations and starting
-// analyses need Debug with all three. Replay is never used by this CLI.
+// Explicit Debug grants use legacy workflow scope names.
 export const DEBUG_SCOPE = "agent:read";
 export const REPLAY_SCOPE = "agent:replay";
 export const WORKFLOW_PERMISSIONS = Object.freeze([
-  Object.freeze({ field: "allow_evaluation_writes", scope: "agent:eval-write", label: "Allow evaluation writes" }),
-  Object.freeze({ field: "allow_evaluation_previews", scope: "agent:eval-preview", label: "Allow evaluation previews" }),
-  Object.freeze({ field: "allow_analysis_starts", scope: "agent:analysis-run", label: "Allow analysis starts" }),
+  Object.freeze({ field: "allow_evaluation_writes", scope: "agent:eval-write", resource: "evaluations:write", label: "Allow evaluation writes" }),
+  Object.freeze({ field: "allow_evaluation_previews", scope: "agent:eval-preview", resource: "evaluation-previews:write", label: "Allow evaluation previews" }),
+  Object.freeze({ field: "allow_analysis_starts", scope: "agent:analysis-run", resource: "runs:write", label: "Allow analysis starts" }),
 ]);
+export function workflowPermissions(scopes) {
+  return Object.fromEntries(WORKFLOW_PERMISSIONS.map(({ field, scope, resource }) =>
+    [field, scopes.includes(scope) || scopes.includes(resource)]));
+}
 export const WORKFLOW_SCOPES = Object.freeze(WORKFLOW_PERMISSIONS.map(({ scope }) => scope).sort());
 // The permissions are offered where the deployment reports managed
 // evaluations; customer-owned AWS (byoc-core) and the open-source server do not.

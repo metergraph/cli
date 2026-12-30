@@ -834,3 +834,31 @@ test("normal login requests Full access on the API audience and reuses the grant
     assert.equal(server.state.scopes.length, 1);
   });
 });
+
+test("owner login and status agree about workflow access without switching to Debug", async () => {
+  const fullGrant = "evaluations:write evaluation-previews:write runs:write trace-content:read training:write workspace:read";
+  await withServer({ cliClientId: "metergraph-cli", fullAccess: true, fullGrant }, async (server) => {
+    const box = sandbox();
+    const { result } = await login(assert, box, server);
+    const expected = { allow_evaluation_writes: true, allow_evaluation_previews: true, allow_analysis_starts: true };
+    assert.deepEqual(result.data.access.permissions, expected);
+    const args = ["status", "--project", box.project, "--config-dir", box.config];
+    const status = await runCli([...args, "--json"], { env: LOCAL_ENV });
+    assert.deepEqual(JSON.parse(status.stdout).data.access.permissions, expected);
+    const text = await runCli(args, { env: LOCAL_ENV });
+    assert.match(text.stdout, /Workspace access/);
+    assert.doesNotMatch(text.stdout, /--role debug/);
+  });
+});
+
+test("an expired workspace login follows fresh discovery when Full access is no longer offered", async () => {
+  await withServer({ cliClientId: "metergraph-cli", fullAccess: true, expiresIn: 45 }, async (server) => {
+    const box = sandbox();
+    assert.equal((await login(assert, box, server)).run.code, 0);
+    server.behavior.fullAccess = false;
+    const { result } = await login(assert, box, server);
+    assert.equal(result.ok, true, result.error?.reason);
+    assert.deepEqual(server.state.scopes, ["full", "agent:metadata"]);
+    assert.equal(result.data.access.role, "metadata");
+  });
+});

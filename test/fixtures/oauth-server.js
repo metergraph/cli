@@ -136,7 +136,7 @@ export async function startOAuthServer(initial = {}) {
   const origin = `https://127.0.0.1:${server.address().port}`;
   const issuer = `${origin}/v1/oauth`;
   const resource = `${origin}/v1/agent/mcp`;
-  const audience = behavior.fullAccess ? `${origin}/v1` : resource;
+  const audience = () => behavior.fullAccess ? `${origin}/v1` : resource;
   // Configures a pre-registered CLI client and offers its ID, as a service
   // does once an operator adds it. Its loopback redirect matches any port.
   function configureCliClient(clientId) {
@@ -333,7 +333,7 @@ export async function startOAuthServer(initial = {}) {
       grantable(params.get("scope")) &&
       params.get("code_challenge_method") === "S256" &&
       /^[A-Za-z0-9_-]{43}$/.test(params.get("code_challenge") ?? "") &&
-      params.get("resource") === audience &&
+      params.get("resource") === audience() &&
       (params.get("state") ?? "").length >= 32;
     if (!valid || behavior.authorize === "bad-request") {
       return send(response, 400, { error: "invalid_request", detail: "SYNTHETIC_BODY_MARKER" });
@@ -386,10 +386,10 @@ export async function startOAuthServer(initial = {}) {
   }
 
   function issue(clientId, workspaceId, family, scope = METADATA) {
-    if (scope === "full") scope = "future:write training:write workspace:read";
+    if (scope === "full") scope = behavior.fullGrant ?? "future:write training:write workspace:read";
     const claims = behavior.claims({
       iss: issuer,
-      aud: audience,
+      aud: audience(),
       sub: "synthetic-user",
       client_id: clientId,
       tenant_id: workspaceId,
@@ -416,7 +416,7 @@ export async function startOAuthServer(initial = {}) {
 
   function token(response, form) {
     const invalid = () => send(response, 400, { error: "invalid_grant", error_description: "SYNTHETIC_BODY_MARKER" });
-    if (form.get("resource") !== audience) return invalid();
+    if (form.get("resource") !== audience()) return invalid();
     if (form.get("grant_type") === "authorization_code") {
       const code = state.codes.get(form.get("code"));
       state.codes.delete(form.get("code"));
