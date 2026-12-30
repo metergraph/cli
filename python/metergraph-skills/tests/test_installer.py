@@ -18,8 +18,8 @@ from pathlib import Path
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = PACKAGE_ROOT.parent.parent
 NPM_BIN = REPO_ROOT / "bin" / "metergraph.js"
-SHA256 = "96759d4c870dd21e32ac057e112f675e7b5fcdee82033ddc3b1fe1ae07e60406"
-REVISION = "sha256-96759d4c870d"
+SHA256 = "7472c69a1559c947a1a659cab73f7eefd0535f7025319b5566965d875088d7eb"
+REVISION = "sha256-7472c69a1559"
 PATHS = {
     "codex": ".agents/skills/metergraph/SKILL.md",
     "claude": ".claude/skills/metergraph/SKILL.md",

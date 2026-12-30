@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // public skill at the manifest's source_url. The source has no version of its
 // own, so the revision is derived from the content hash. The hash is pinned
 // here as well as in the manifest, so editing either file alone is detected.
-const PINNED_SHA256 = "96759d4c870dd21e32ac057e112f675e7b5fcdee82033ddc3b1fe1ae07e60406";
+const PINNED_SHA256 = "7472c69a1559c947a1a659cab73f7eefd0535f7025319b5566965d875088d7eb";
 
 const ASSET_DIR = new URL("../assets/skill/", import.meta.url);
 const MANIFEST_KEYS = ["file", "manifest_version", "name", "revision", "sha256", "size", "source_url"];
@@ -55,7 +55,7 @@ export function loadBundledSkill() {
 // The workflow skills that "skills install" writes, vendored from the public
 // skills repository at one commit. The manifest's own hash is pinned here, and
 // the manifest pins each skill's hash, so changing any file alone is detected.
-const PINNED_PACK_SHA256 = "c09d8306eae951dc8ec41275945cade628c871e8968140e85c93db652919092f";
+const PINNED_PACK_SHA256 = "c4d9e05f68b937d84750e6c3245137af8bf22c67d449005fdcb96828d508a611";
 
 const PACK_DIR = new URL("../assets/skills/", import.meta.url);
 const PACK_KEYS = ["commit", "manifest_version", "repository", "skills"];

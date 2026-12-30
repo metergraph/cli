@@ -34,6 +34,8 @@ const EXPECTED_FILES = [
   "assets/skills/metergraph-analyze/SKILL.md",
   "assets/skills/metergraph-candidates/SKILL.md",
   "assets/skills/metergraph-evals/SKILL.md",
+  "assets/skills/metergraph-evidence/SKILL.md",
+  "assets/skills/metergraph-feature/SKILL.md",
   "assets/skills/metergraph-investigate/SKILL.md",
   "assets/skills/metergraph-iterate/SKILL.md",
   "assets/skills/metergraph-local-bundle/SKILL.md",
@@ -41,6 +43,8 @@ const EXPECTED_FILES = [
   "assets/skills/metergraph-onboarding/SKILL.md",
   "assets/skills/metergraph-price-check/SKILL.md",
   "assets/skills/metergraph-report/SKILL.md",
+  "assets/skills/metergraph-setup/SKILL.md",
+  "assets/skills/metergraph-train/SKILL.md",
   "assets/skills/metergraph-workloads/SKILL.md",
   "bin/metergraph.js",
   "docs/analysis.md",
@@ -126,7 +130,7 @@ const EXPECTED_FILES = [
   "src/verify-output.js",
   "src/verify.js",
 ];
-const SKILL_SHA256 = "96759d4c870dd21e32ac057e112f675e7b5fcdee82033ddc3b1fe1ae07e60406";
+const SKILL_SHA256 = "7472c69a1559c947a1a659cab73f7eefd0535f7025319b5566965d875088d7eb";
 const NO_NETWORK = fileURLToPath(new URL("../fixtures/no-network.js", import.meta.url));
 
 let workDir;

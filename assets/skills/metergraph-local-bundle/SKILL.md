@@ -72,21 +72,18 @@ Inspect its existence only through the selected local Docker context. If it
 exists without the matching prior configuration, stop and find that installation.
 Never remove volumes, regenerate its runtime secrets or use `down --volumes`.
 
-## Download and verify
+## Verify files supplied by the operator
 
-Require a fresh, empty version directory. Before creating it, tell the person
-the directory and four public files that will be written. No account is needed.
-Set `version` to the recorded version and run:
+For a new installation, stop and direct the operator to the
+[release instructions](https://www.metergraph.dev/docs/releases/).
+The operator obtains the archive, manifest, signature and certificate in
+a fresh, empty version directory. Do not fetch code or run remote installers.
+Resume only after the operator confirms the exact release and supplies
+the local directory. For an existing installation, use its original files.
 
-```sh
-release_dir="$HOME/metergraph/$version"; mkdir -p "$release_dir"; cd "$release_dir"
-archive="metergraph-customer-local-$version.tar.gz"
-base="https://www.metergraph.dev/releases/$version"
-curl -fsSLO "$base/$archive"
-curl -fsSLO "$base/metergraph-byoc-release.json"
-curl -fsSLO "$base/metergraph-byoc-release.json.sig"
-curl -fsSLO "$base/metergraph-byoc-release.json.pem"
-```
+In the confirmed directory, set `version` to the independently selected release
+and `archive` to `metergraph-customer-local-$version.tar.gz`. Stop if any of
+the four files is missing, a symlink or not a regular file.
 
 Do not list, extract or run archive contents. Verify the manifest signature
 with exactly this command. The issuer and identity are pinned here, not read
@@ -242,7 +239,7 @@ exchange. Do not execute a suggested legacy HTTP setup command from status data.
 Check installed CLI help and the verified bundle's documented transport support.
 Do not invent Docker flags, MCP tools, a proxy or a browser bridge. If no released
 client supports that authenticated channel, report onboarding blocked after
-bundle readiness. Do not run `metergraph setup --url http://localhost:8080`,
+bundle readiness. Do not run setup over localhost HTTP,
 hand over a local sign-in URL, or copy administrator credentials to the clipboard.
 Hosted HTTPS remains a separate supported deployment choice the person may make.
 

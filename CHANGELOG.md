@@ -3,6 +3,13 @@
 `metergraph-cli` is published on npm. Preview versions use the `next` dist-tag;
 `latest` tracks stable releases.
 
+## 0.6.0
+
+- Request Full access on supported servers with `metergraph login`. Existing sign-ins keep their permissions until you reconnect.
+- Use the bundled `metergraph-train` skill to preview and follow workspace training where available.
+- Filter local dataset previews and builds by model and UTC date range.
+- Train short responses locally and export standalone Transformers weights for self-hosting.
+
 ## 0.5.0
 
 - Inspect recorded agent attempts offline with `metergraph analyze`. Try the synthetic booking with `--sample`.

@@ -1,6 +1,6 @@
 {
   "name": "metergraph-cli",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Analyze agent failures, replay traces, build local evals and compare recovery strategies.",
   "type": "module",
   "bin": {

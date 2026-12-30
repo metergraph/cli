@@ -51,12 +51,10 @@ whichever this agent has, and never tell the person the other one is missing.
 2. Otherwise, if Metergraph MCP tools are available, call
    `metergraph_get_workspace_context`, then `metergraph_get_capabilities`.
    Say nothing about the CLI.
-3. If the CLI is installed without `tools` and there are no Metergraph MCP
-   tools, check `metergraph --help` after a separate verified installation. If it lists
-   `tools`, use it as the prefix. If it does not, these stages need the
-   Metergraph MCP connection: set it up with the `metergraph` skill and keep
-   using the CLI for the reads it has. Do not tell the person to upgrade the
-   CLI for `tools` unless a release's help lists it.
+3. If neither interface offers the required tool, keep any supported reads
+   on the existing CLI. For hosted access, use the bundled MCP connection.
+   If unavailable, share the [Agent Access guide](https://www.metergraph.dev/docs/guides/agent-access/)
+   and wait for the person to connect before continuing.
 4. If one path cannot read the intended workspace, use the other. Use the
    `metergraph` skill for setup only when neither can.
 
@@ -103,7 +101,7 @@ each deployment.
 
 ## 2. When start access is missing
 
-`metergraph setup` and the default sign-in grant the Metadata role only. Starting
+The default sign-in grants the Metadata role only. Starting
 needs only the Debug role and **Allow analysis starts**; the evaluation
 permissions belong to the full model-swap workflow, not to this step. If
 `metergraph_start_analysis` is not listed or `analysis_start` is unavailable,
