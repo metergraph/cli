@@ -212,7 +212,7 @@ Exit codes are stable. Changing one is a breaking change. Codes 10 to 18 are not
 
 ## Model training
 
-On supported servers, `metergraph login` requests workspace reads and model training.
+On supported servers, `metergraph login` requests Full access. The server applies your workspace role and deployment settings. This can include reading retained prompts and responses, editing evaluations, and starting paid analyses and training.
 Use `--role metadata` for metadata only.
 Existing sign-ins keep their permissions. Use `--reconnect` to sign in again.
 Alternatively, supply a workspace key privately with `--agent-token-file`. Check `metergraph tools list --json`

@@ -768,7 +768,7 @@ See docs/pricing.md for the supported contract, limitations and reference previe
       lines.push(
         "Opens your browser on the service's own sign in and workspace consent pages, then",
         "binds this project to the workspace you approve. On supported servers, login requests",
-        "workspace reads and model training. Training can send examples to providers and incur charges.",
+        "Full access to workspace data where permitted. Analyses and training can send examples to providers and incur charges.",
         `Use --role metadata for Metadata only (${METADATA_SCOPE}), or --role debug for Debug and`,
         "the workflow permissions the --allow-* options name, which only a workspace owner approves.",
         "It verifies the workspace, profile and scope with the service before saving anything. Your",

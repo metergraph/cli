@@ -7,7 +7,7 @@ import {
   loginResource,
   EXPERIMENT_START_KEY_SCOPES,
   EXPERIMENT_START_SCOPE,
-  METADATA_SCOPE,
+  METADATA_SCOPE, FULL_LOGIN, isWorkspaceGrant,
   WORKFLOW_SCOPES,
 } from "./constants.js";
 import { parseJsonObject } from "./http.js";
@@ -136,7 +136,7 @@ export async function discover(origin, signal, baseScope = METADATA_SCOPE) {
     endpoints: expected,
     requireIss: server.authorization_response_iss_parameter_supported === true,
     offeredClientId: offered,
-    training: !!offered && server.metergraph_cli_training === true,
+    fullAccess: !!offered && includes(server.metergraph_cli_access_levels, FULL_LOGIN),
     // The consent page can match a workspace the person named by slug or
     // name, and offers approval for that workspace alone.
     workspaceHint: server[WORKSPACE_HINT_FIELD] === true,
@@ -359,6 +359,12 @@ export function validateGrant(body, endpoints, clientId, { requireRefresh, scope
   if (!Number.isInteger(body.expires_in) || body.expires_in < 1 || body.expires_in > MAX_EXPIRES_IN) {
     return stop("verification_failed", "token_response_invalid");
   }
+  // Only the initial exchange resolves an access level. Refresh must match the saved grant.
+  if (requireRefresh && scopes.length === 1 && scopes[0] === FULL_LOGIN && isWorkspaceGrant(body.scope)) {
+    scopes = body.scope.split(" ");
+  } else if (scopes.includes(FULL_LOGIN)) {
+    return stop("verification_failed", "scope_mismatch");
+  }
   if (!sameScopes(body.scope, scopes)) return stop("verification_failed", "scope_mismatch");
 
   const claims = decodeClaims(body.access_token);
@@ -380,6 +386,7 @@ export function validateGrant(body, endpoints, clientId, { requireRefresh, scope
   return {
     ok: true,
     grant: {
+      scope: body.scope,
       accessToken: body.access_token,
       refreshToken: refreshMissing ? null : body.refresh_token,
       expiresAt: Math.min(now + body.expires_in * 1000, claims.exp * 1000),
@@ -413,7 +420,7 @@ export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
   if (scopes.length === 1 && scopes[0] === METADATA_SCOPE) return "metadata";
-  if (scopes.includes("workspace:read") && scopes.every((scope) => /^[a-z-]+:(read|write)$/.test(scope) && !scope.startsWith("agent:"))) {
+  if (isWorkspaceGrant(scopes.join(" "))) {
     return "workspace";
   }
   if (!scopes.includes(DEBUG_SCOPE)) return null;
