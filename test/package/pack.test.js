@@ -130,7 +130,7 @@ const EXPECTED_FILES = [
   "src/verify-output.js",
   "src/verify.js",
 ];
-const SKILL_SHA256 = "7472c69a1559c947a1a659cab73f7eefd0535f7025319b5566965d875088d7eb";
+const SKILL_SHA256 = "adf96c6770ac661c969885397ef128bf4f977b7a236a3788a99dd5636aff1535";
 const NO_NETWORK = fileURLToPath(new URL("../fixtures/no-network.js", import.meta.url));
 
 let workDir;

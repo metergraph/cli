@@ -7,10 +7,11 @@ description: Route Metergraph setup by client, execution runtime and deployment,
 
 For custom model training on a workspace workload, use `metergraph-train`.
 
-For hosted access through the Claude plugin, start with `metergraph-setup`
-and use its metadata-only connection. Stop after that workflow for connection
-or workspace questions. Continue with separate setup only for an explicit
-instrumentation or other deployment request.
+When using the Claude plugin, use its existing Metergraph connection for hosted
+access. If sign-in fails, reconnect. If no connection is configured, follow the manual steps in the
+[Agent Access guide](https://www.metergraph.dev/docs/guides/agent-access/).
+Use `metergraph-setup` when available for metadata-only workspace checks.
+Set up instrumentation or another deployment only when explicitly requested.
 
 Public setup: https://www.metergraph.dev/docs/guides/agent-access/
 Connection and troubleshooting: https://www.metergraph.dev/docs/guides/agent-access/
@@ -48,10 +49,17 @@ Ask for or confirm these non-secret choices. Do not guess from the agent brand:
 
 Use the routing below with those four choices. Follow the matching credential and client configuration instructions in the connection guide.
 
-For new projects or missing software, share the [first trace guide](https://www.metergraph.dev/docs/start/first-trace/)
-and wait for the person to complete the prerequisites. Never install software,
-skills or servers, or run a setup command on their behalf. Use only existing
-tools. Verify application traffic with a real trace or request ID, its time
+In the Claude plugin, setup is user-managed. Never install software,
+skills or servers or run setup commands for the user. Share the
+[first trace guide](https://www.metergraph.dev/docs/start/first-trace/) for application setup.
+
+Outside that plugin, when asked to set up a hosted project on the customer's machine,
+follow [repository setup](https://www.metergraph.dev/setup.md) and run the guided CLI
+setup in the intended repository. If the CLI is missing, use the guide's temporary
+npx invocation. Offer skill installation separately and respect the user's choice.
+Leave sign-in and consent to the user.
+
+Verify application traffic with a real trace or request ID, its time
 window and the expected workspace. A successful login alone is insufficient.
 
 For an existing CLI login that requires consent, let the person approve in
@@ -70,7 +78,7 @@ access from the `METERGRAPH_AGENT_TOKEN` environment variable. Use one sequence:
 
 | Where the agent runs | Sequence |
 |---|---|
-| Local shell, hosted, new workspace | Share the first trace guide above. Once the person is connected, verify the workspace with the bundled MCP connection or an existing CLI. |
+| Local shell, hosted, new workspace | Follow the application setup instructions above, then verify the workspace and first trace. |
 | Local shell, hosted, existing workspace | `metergraph login --runtime local --workspace <slug> --json --no-browser`, then `metergraph status --json`. |
 | Local shell, customer-local | Use `metergraph-local-bundle` with an explicitly selected verified installation and local Docker context. Every credential-bearing request requires its authenticated Docker channel. Existing HTTP login/setup clients stop; do not open local browser consent or invent client transport flags. |
 | Local shell, customer-owned AWS | Share the [AWS guide](https://www.metergraph.dev/docs/self-host/aws/). Wait for the operator, then verify the workspace at the independently confirmed HTTPS origin. |
@@ -123,9 +131,11 @@ reducing them; a key with the Debug role needs a newer metergraph CLI there.
 
 ## MCP routes
 
-For the hosted plugin, use its bundled connection even when a shell is available.
-For a standalone skill, use an existing connection or share the Agent Access
-guide and wait for the person to connect. Never add a server on their behalf.
+Prefer the Claude plugin’s configured connection even when a shell is available.
+Outside that plugin, reuse an existing connection. If the CLI cannot run,
+use the manual client instructions in the Agent Access guide below its opening
+prompt. Confirm the connection choice before configuring MCP. Use OAuth where
+supported and offer a keyed connection only as an explicit alternative.
 
 | Client and runtime | Hosted | Customer-local bundle | Customer AWS | Open source self-hosted |
 | --- | --- | --- | --- | --- |

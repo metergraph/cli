@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "repository": "metergraph/skills",
-  "commit": "7fdcde8123e2c76b71970bc6249e8ff5d7b5d083",
+  "commit": "3780276730d549443a3c70202013a2fdc12639c0",
   "skills": [
     {
       "name": "metergraph-analyze",
@@ -59,9 +59,9 @@
     },
     {
       "name": "metergraph-onboarding",
-      "sha256": "39c1b96dc5618ba91e85a316ab8c33d7818f29b5e21b6f028a1607d96dcfaa05",
-      "size": 24362,
-      "revision": "sha256-39c1b96dc561"
+      "sha256": "c50f12823e5312e54ad753f88b4ec69e287b5a6fb59a49e1b22a09e883790a72",
+      "size": 24690,
+      "revision": "sha256-c50f12823e53"
     },
     {
       "name": "metergraph-price-check",

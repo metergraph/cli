@@ -1239,8 +1239,8 @@ A successful `skill install`:
     "status": "installed",
     "source": {
       "name": "metergraph",
-      "revision": "sha256-7472c69a1559",
-      "sha256": "7472c69a1559c947a1a659cab73f7eefd0535f7025319b5566965d875088d7eb"
+      "revision": "sha256-adf96c6770ac",
+      "sha256": "adf96c6770ac661c969885397ef128bf4f977b7a236a3788a99dd5636aff1535"
     },
     "discovery": "pending",
     "authenticated": false,
