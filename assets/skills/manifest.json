@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "repository": "metergraph/skills",
-  "commit": "21afaeccaa8a0df8d8010617913aa63b9b3077cd",
+  "commit": "3780276730d549443a3c70202013a2fdc12639c0",
   "skills": [
     {
       "name": "metergraph-analyze",
