@@ -188,37 +188,65 @@ boolean labels. Use the pinned base and dependencies above. Training uses
 the complete chat and computes loss only on the assistant answer. Allow up
 to 200 training examples, 256 tokens per conversation and 64 generated
 tokens including the end token. Exact matches on held-out answers measure
-agreement with the examples. Check unfamiliar inputs separately.
+agreement with the examples. Include different phrasings, lengths and
+value ranges in your review. A model can match every held-out answer on
+one template and still invent identifiers on new inputs. For extraction,
+check that returned values actually occur in the source.
 
 ```sh
 metergraph train response --dataset reviewed --base base --python "$PWD/.training/bin/python" --dry-run
 metergraph train response --dataset reviewed --base base --python "$PWD/.training/bin/python" --approve --out run
 metergraph export run --out bundle
-echo '[[{"role":"system","content":"Return the department."},{"role":"user","content":"Refund invoice 14"}]]' | .training/bin/python -I bundle/predict.py base
+echo '[[{"role":"system","content":"Extract the order number. Return JSON with key order."},{"role":"user","content":"Shipment for order 420 delayed."}]]' | .training/bin/python -I bundle/predict.py base
 ```
 
-For an HTTP endpoint use a standard model server. For example, merge a
-trusted response adapter into its verified base in a new directory using
-the same Python environment. Keep the tokenizer with the merged weights.
+### Serve the exported response model
 
-```python
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
-base = AutoModelForCausalLM.from_pretrained("base", local_files_only=True)
-model = PeftModel.from_pretrained(base, "bundle", local_files_only=True)
-model.merge_and_unload().save_pretrained("merged")
-AutoTokenizer.from_pretrained("base", local_files_only=True).save_pretrained("merged")
-```
-
-For a local smoke test install the Transformers serving dependencies
-(FastAPI, Uvicorn and the OpenAI Python client) in that environment.
-Start the server on loopback and send a chat request from another terminal.
+Run this on a machine with the local export, pinned base and dependencies.
+The command checks the bundle and base files and combines the adapter with
+the base weights. Use a new directory with at least 600 MB free. The resulting
+Transformers directory includes the tokenizer and chat template. You can copy
+it to a separate machine and serve it without the CLI, the original base
+directory or a Metergraph connection. Keep the original adapter for rollback.
 
 ```sh
+.training/bin/python -I bundle/predict.py --merge base merged
+```
+
+This command accepts local `train response` exports only. A downloaded
+workspace model has its own manifest, base revision and serving instructions.
+
+For a local smoke test, install the serving dependencies once. Start
+the server on loopback. It has no authentication in this example.
+
+```sh
+.training/bin/python -m pip install fastapi==0.119.1 uvicorn==0.58.0 openai==1.109.1
 HF_HUB_OFFLINE=1 .training/bin/transformers serve --force_model ./merged --host 127.0.0.1 --port 18739 --device cpu --dtype float32
-curl http://127.0.0.1:18739/v1/chat/completions -H 'Content-Type: application/json' \
-  -d '{"model":"./merged","messages":[{"role":"system","content":"Return the department."},{"role":"user","content":"Refund invoice 14"}],"temperature":0,"max_tokens":64}'
+```
+
+In another terminal, use the streaming chat API with the same input as
+above. The client uses a placeholder key and connects only to localhost.
+
+```python
+import json
+import re
+from openai import OpenAI
+
+request = "Shipment for order 420 delayed."
+
+client = OpenAI(base_url="http://127.0.0.1:18739/v1", api_key="local")
+stream = client.chat.completions.create(
+    model="./merged", stream=True, max_tokens=64,
+    messages=[
+        {"role": "system", "content": "Extract the order number. Return JSON with key order."},
+        {"role": "user", "content": request},
+    ],
+)
+answer = "".join(chunk.choices[0].delta.content or "" for chunk in stream if chunk.choices)
+order = json.loads(answer)["order"]
+if str(order) not in re.findall(r"\d+", request):
+    raise ValueError("Review this prediction. The order number is absent from the request.")
+print(order)
 ```
 
 Match your training prompts and verify parity before deployment. This

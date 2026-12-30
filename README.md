@@ -78,7 +78,7 @@ metergraph eval create orders --field quantity --out checks.json
 metergraph eval run checks.json --dataset orders
 ```
 
-[Trace export guide](docs/local.md#build-an-eval-from-your-own-traces) · [Compare models](docs/local.md#compare-the-same-cases-across-models) · [Train and export](docs/local.md#train-and-export-a-local-decision-model) · [Optional LoRA](docs/local.md#optional-cpu-lora-recipe)
+[Trace export guide](docs/local.md#build-an-eval-from-your-own-traces) · [Compare models](docs/local.md#compare-the-same-cases-across-models) · [Train and export](docs/local.md#train-and-export-a-local-model) · [Serve a response model](docs/local.md#serve-the-exported-response-model) · [Optional LoRA](docs/local.md#optional-cpu-lora-recipe)
 
 Local scoring reads saved answers. Live replay uses the [verified ezswap engine](docs/local.md#record-and-replay), sends inputs to your chosen endpoint and may incur charges. Keep datasets, training outputs and credentials private.
 

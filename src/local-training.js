@@ -132,7 +132,7 @@ function exportModel(dir, out) {
   const cmd = adapter ? "python -I predict.py /path/to/pinned/base" : "python3 -I -S predict.py";
   contents["README.md"] = meta.kind === "response" ?
     "# Short responses\n\nInstall requirements.txt. Use the pinned base in manifest.json separately. From this directory pipe a JSON array of complete chat message arrays into " + cmd +
-    ". Returns one string per request, up to 64 generated tokens. For serving, load this PEFT adapter on the pinned base with its tokenizer and chat template. Verify outputs before routing traffic.\n" :
+    ". Returns one string per request, up to 64 generated tokens. To prepare a standalone Transformers model, run python -I predict.py --merge /path/to/pinned/base NEW_DIRECTORY. Serve the new directory with a chat server using the saved tokenizer and template. Verify outputs before routing traffic.\n" :
     meta.kind === "multilabel" ?
     "# Local multi-label classifier\n\nPipe a JSON array of strings to python3 -I -S predict.py for one boolean object per input. Use --traces with chat JSONL to emit candidate records. Keep those records private.\n" :
     "# Local binary classifier\n\nTarget field: " + meta.field +

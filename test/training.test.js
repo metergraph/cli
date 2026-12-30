@@ -66,6 +66,27 @@ test("train short responses and reproduce held-out results outside Metergraph", 
   assert.ok(result.data.evaluation.heldout.exactMatches > 0);
   assert.equal(cases.filter((c,i)=>answers[i]===c.response.choices[0].message.content).length,
     result.data.evaluation.heldout.exactMatches);
+  const merge = () => spawnSync(python, ["-I", "bundle/predict.py", "--merge", base, "merged"],
+    {cwd, encoding:"utf8", timeout:90000, env:{HF_HUB_OFFLINE:"1"}});
+  const merged = merge();
+  assert.equal(merged.status, 0, merged.stderr);
+  // Serveable weights must work without importing the adapter or the exported predictor.
+  const standalone = spawnSync(python, ["-I", "-c", `
+import json, sys, torch
+from transformers import AutoTokenizer, AutoModelForCausalLM
+torch.set_num_threads(4)
+tok = AutoTokenizer.from_pretrained(".", local_files_only=True)
+model = AutoModelForCausalLM.from_pretrained(".", local_files_only=True, use_safetensors=True)
+inputs = tok.apply_chat_template(json.load(sys.stdin), add_generation_prompt=True, return_tensors="pt")
+out = model.generate(inputs, do_sample=False, max_new_tokens=64)
+print(json.dumps(tok.decode(out[0,inputs.shape[1]:], skip_special_tokens=True)))
+`], {cwd:join(cwd,"merged"), input:JSON.stringify(cases[0].request.messages),
+    encoding:"utf8", timeout:90000, env:{HF_HUB_OFFLINE:"1"}});
+  assert.equal(standalone.status, 0, standalone.stderr);
+  assert.equal(JSON.parse(standalone.stdout), answers[0]);
+  assert.match(merge().stderr, /new output directory/);
+  writeFileSync(join(cwd,"bundle","adapter_config.json"), "{}");
+  assert.match(merge().stderr, /Invalid export checksum/);
 });
 
 for (const kind of ["classifier","lora"]) {
