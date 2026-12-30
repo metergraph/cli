@@ -4,9 +4,10 @@ import {
   AGENT_CONTRACT_VERSION,
   AUTH_PATHS,
   DEBUG_SCOPE,
+  loginResource,
   EXPERIMENT_START_KEY_SCOPES,
   EXPERIMENT_START_SCOPE,
-  METADATA_SCOPE,
+  METADATA_SCOPE, FULL_LOGIN, isWorkspaceGrant,
   WORKFLOW_SCOPES,
 } from "./constants.js";
 import { parseJsonObject } from "./http.js";
@@ -43,10 +44,10 @@ export const WORKSPACE_HINT_FIELD = "metergraph_workspace_hint_supported";
 // The server-authoritative check is GET /v1/agent/workspace.
 export const TENANT_CLAIM = "tenant_id";
 
-export function endpointsFor(origin) {
+export function endpointsFor(origin, scope) {
   return {
     origin,
-    resource: `${origin}${AUTH_PATHS.resource}`,
+    resource: `${origin}${loginResource(scope)}`,
     issuer: `${origin}${AUTH_PATHS.issuer}`,
     authorization: `${origin}${AUTH_PATHS.authorization}`,
     token: `${origin}${AUTH_PATHS.token}`,
@@ -135,6 +136,7 @@ export async function discover(origin, signal, baseScope = METADATA_SCOPE) {
     endpoints: expected,
     requireIss: server.authorization_response_iss_parameter_supported === true,
     offeredClientId: offered,
+    fullAccess: !!offered && includes(server.metergraph_cli_access_levels, FULL_LOGIN),
     // The consent page can match a workspace the person named by slug or
     // name, and offers approval for that workspace alone.
     workspaceHint: server[WORKSPACE_HINT_FIELD] === true,
@@ -357,6 +359,12 @@ export function validateGrant(body, endpoints, clientId, { requireRefresh, scope
   if (!Number.isInteger(body.expires_in) || body.expires_in < 1 || body.expires_in > MAX_EXPIRES_IN) {
     return stop("verification_failed", "token_response_invalid");
   }
+  // Only the initial exchange resolves an access level. Refresh must match the saved grant.
+  if (requireRefresh && scopes.length === 1 && scopes[0] === FULL_LOGIN && isWorkspaceGrant(body.scope)) {
+    scopes = body.scope.split(" ");
+  } else if (scopes.includes(FULL_LOGIN)) {
+    return stop("verification_failed", "scope_mismatch");
+  }
   if (!sameScopes(body.scope, scopes)) return stop("verification_failed", "scope_mismatch");
 
   const claims = decodeClaims(body.access_token);
@@ -378,6 +386,7 @@ export function validateGrant(body, endpoints, clientId, { requireRefresh, scope
   return {
     ok: true,
     grant: {
+      scope: body.scope,
       accessToken: body.access_token,
       refreshToken: refreshMissing ? null : body.refresh_token,
       expiresAt: Math.min(now + body.expires_in * 1000, claims.exp * 1000),
@@ -406,13 +415,14 @@ function decodeClaims(token) {
   }
 }
 
-// What a credential's scopes amount to: "metadata" for exactly the Metadata
-// scope, "debug" for Debug with any of the workflow permissions, or null for
-// anything else, including Replay.
+// Workspace grants are checked against each advertised resource permission.
 export function credentialAccess(scopes) {
   if (!Array.isArray(scopes) || !scopes.every((scope) => typeof scope === "string")) return null;
   if (new Set(scopes).size !== scopes.length) return null;
   if (scopes.length === 1 && scopes[0] === METADATA_SCOPE) return "metadata";
+  if (isWorkspaceGrant(scopes.join(" "))) {
+    return "workspace";
+  }
   if (!scopes.includes(DEBUG_SCOPE)) return null;
   return scopes.every((scope) => scope === DEBUG_SCOPE || WORKFLOW_SCOPES.includes(scope)) ? "debug" : null;
 }
@@ -466,7 +476,7 @@ export async function verifyContext(origin, accessToken, { profile, workspaceId,
   if (!capabilities.ok) return capabilities;
   const allowed = access === "experiment_start"
     ? checkStartCapabilities(capabilities.body, { profile, workspaceId })
-    : checkCapabilities(capabilities.body, { profile, workspaceId, access: checked.access });
+    : checkCapabilities(capabilities.body, { profile, workspaceId, access: checked.access, scopes: checked.scopes });
   if (!allowed.ok) return allowed;
   // The verified documents stay in memory for read commands, which print
   // only fields they validate themselves.
@@ -494,7 +504,7 @@ export function checkWorkspace(body, { profile, workspaceId, debug = false }) {
   if (body.provenance.deployment_profile !== profile) return stop("verification_failed", "profile_mismatch");
   const scopes = body.access?.scopes;
   const access = credentialAccess(scopes);
-  if (access === null || (access === "debug" && !debug)) {
+  if (access === null || (access !== "metadata" && !debug)) {
     return stop("verification_failed", "scope_mismatch");
   }
   if (!isObject(body.content) || body.content.included !== false) {
@@ -537,7 +547,7 @@ export function checkStartCapabilities(body, { profile, workspaceId }) {
 
 // access is the credential's ("metadata" or "debug"). A Debug credential is
 // offered content and starts by design; the read commands never use them.
-export function checkCapabilities(body, { profile, workspaceId, access = "metadata" }) {
+export function checkCapabilities(body, { profile, workspaceId, access = "metadata", scopes = [] }) {
   if (body.schema_version !== AGENT_CONTRACT_VERSION || !isObject(body.provenance) || !isObject(body.agent)) {
     return stop("verification_failed", "capabilities_response_invalid");
   }
@@ -549,10 +559,13 @@ export function checkCapabilities(body, { profile, workspaceId, access = "metada
   }
   for (const entry of Object.values(body.agent)) {
     if (!isObject(entry)) return stop("verification_failed", "capabilities_response_invalid");
+    if (access === "workspace" && entry.available === true && entry.resource_scopes?.length &&
+        Array.isArray(entry.resource_scopes) && entry.resource_scopes.every((required) =>
+          typeof required === "string" && (scopes.includes(required) || scopes.includes(required.replace(/:read$/, ":write"))))) continue;
     if (access !== "metadata" && entry.required_scope === "agent:replay" && entry.available !== false) {
       return stop("verification_failed", "scope_mismatch");
     }
-    if (access !== "metadata") continue;
+    if (access === "debug") continue;
     const sensitive =
       entry.content !== false ||
       entry.privacy_class !== "metadata" ||

@@ -328,7 +328,7 @@ export function readText(result, message, style = PLAIN) {
     ]));
   }
   const access = result.command === "status" && result.ok ? data.access : null;
-  const step = access && !allPermissions(access) && access.permissions_offered !== false
+  const step = access && access.role !== "workspace" && !allPermissions(access) && access.permissions_offered !== false
     ? permissionsStep(data.deployment_profile)
     : null;
   if (step !== null) lines.push("", ...steps(style, [["", `${PERMISSIONS_NEEDED} ${step}`]]));
@@ -374,14 +374,14 @@ function statusRows(data, rows) {
 }
 
 // The role and permission labels the Keys and consent pages use.
-const ROLE_LABELS = { metadata: "Metadata", debug: "Debug" };
+const ROLE_LABELS = { metadata: "Metadata", debug: "Debug", workspace: "Workspace access" };
 
 const PERMISSIONS_NEEDED =
   "Writing and testing evaluations and starting analyses need the Debug role with Allow evaluation writes, " +
   "Allow evaluation previews and Allow analysis starts.";
 
 const allPermissions = (access) =>
-  access.role === "debug" && WORKFLOW_PERMISSIONS.every(({ field }) => access.permissions[field] === true);
+  WORKFLOW_PERMISSIONS.every(({ field }) => access.permissions[field] === true);
 
 function permissionsText(access) {
   if (access.permissions_offered === false) return "not offered by this deployment";

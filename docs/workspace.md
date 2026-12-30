@@ -25,9 +25,7 @@ can be enabled. Platform and runtime validation must pass before a release adds
 another binary. Existing read-only commands that do not need the local store
 remain available.
 
-Sign in needs a service that offers Metadata-only CLI grants and grant revocation; a
-service without them is reported as unsupported, and the CLI never falls back to
-broader access. `setup` also needs the deployment's ingest bootstrap API and approval by
+Sign in requires OAuth and grant revocation. Older servers default to Metadata. `setup` also needs the deployment's ingest bootstrap API and approval by
 a workspace member. Sign in needs a browser on the same machine. From SSH sessions,
 cloud development environments and CI, `login` and `setup` exit 6 with a structured
 `next_action`: a person creates a coding-agent key with Metadata access on the Keys
@@ -82,17 +80,10 @@ The CLI is built to be run by Codex, Claude Code and Cursor as well as by people
   until `--timeout-ms`; afterwards, run the same command again to continue from the
   saved state
   ([details](https://github.com/metergraph/cli/blob/main/docs/reference.md#approval-from-an-agent)).
-- **Access, said by role and permission.** Sign in and setup give the Metadata role,
-  which is enough for usage, cost and trace questions. Writing and testing evaluations
-  and starting analyses need the Debug role with Allow evaluation writes, Allow
-  evaluation previews and Allow analysis starts, which only a workspace owner grants. On
-  a local machine, `metergraph login --runtime local --role debug
-  --allow-evaluation-writes --allow-evaluation-previews --allow-analysis-starts` asks
-  for them in the browser. Otherwise a workspace owner creates a coding-agent key on the
-  Keys page by choosing "Debug with all three permissions", or with `bin/agent-key
-  create` and the same flags on the customer-local bundle; save it as
-  `METERGRAPH_AGENT_TOKEN`, and the same key serves the read commands and an MCP client
-  configuration. `--workspace` takes a workspace's slug (on its Settings page) or name.
+- **Workspace access.** Normal login requests Full access where supported.
+  Setup uses Metadata for onboarding. Use `metergraph login --reconnect` to
+  replace an existing Metadata sign-in after reviewing consent.
+  `--workspace` takes a workspace's slug (on its Settings page) or name.
   `metergraph status --json` reports the role and each permission in `data.access`.
   Clients without a shell connect through the
   [MCP server](https://www.metergraph.dev/docs/guides/mcp-server/) instead.
@@ -136,7 +127,7 @@ Add `--advanced` to show connection settings and operational details, for exampl
 
 In a local interactive terminal, run `metergraph setup`: the CLI uses the local
 runtime and asks whether to install a skill for Codex, Claude Code or Cursor, or
-skip it. `metergraph login` also infers the local runtime. Browser approval still
+skip it. `metergraph login` also infers the local runtime with `--json`. Browser approval still
 controls workspace access and ingest-key creation. Ctrl+C or end-of-input at the
 client choice cancels before setup runs. JSON, redirected streams, CI, SSH and
 cloud workspaces never prompt; supply `--runtime local` and `--client CLIENT` or
@@ -210,17 +201,24 @@ Exit codes are stable. Changing one is a breaking change. Codes 10 to 18 are not
 | 21 | `eval_failed` | At least one local check failed. |
 | 22 | `eval_unavailable` | A check could not be scored. |
 
+## Model training
+
+On supported servers, `metergraph login` requests Full access. The server applies your workspace role and deployment settings. This can include reading retained prompts and responses, editing evaluations, and starting paid analyses and training.
+Use `--role metadata` for metadata only.
+Existing sign-ins keep their permissions. Use `--reconnect` to sign in again.
+Alternatively, supply a workspace key privately with `--agent-token-file`. Check `metergraph tools list --json`
+for available tools. Starting training requires `--yes` and may send examples
+to providers and incur charges. A regular Metadata sign-in stays read-only.
+
 ## Security and privacy
 
 - **No usage telemetry.** The CLI collects no analytics about how you use it. Local recording and replay can contact providers and the pricing service as described above.
-- **Least access.** Sign in grants only the Metadata scope, `agent:metadata`. The CLI
-  never requests Debug or Replay access, never falls back to broader access, and the read
-  commands never read retained prompts, responses or other content, whichever credential
-  they use. Metadata reads call no model provider. A coding-agent key a workspace owner created with
-  the Debug role and workflow permissions is accepted, so one key serves an agent;
-  the read commands still send only their Metadata requests with it. `experiments start`
-  needs Debug access and Allow analysis starts; the service then replays the sampled calls
-  on the chosen providers within its own budget. A key with Replay access is refused.
+- **Access and data.** Full access may include retained content, replay, and paid
+  actions. Use `metergraph login --role metadata` for metadata only. Metadata
+  commands such as `verify` never fetch captured prompts or responses.
+  With a signed-in account, check `metergraph tools list` for
+  `metergraph_start_experiment`. The separate `experiments start` command
+  requires an agent key with permission to start analyses.
 - **Credentials.** The sign in grant is stored per user in `~/.config/metergraph`
   (`AppData\Roaming\Metergraph` on Windows), as owner-only files on Linux and macOS and
   encrypted with DPAPI on Windows. The ingest key goes only into the project's private

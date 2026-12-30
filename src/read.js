@@ -10,7 +10,7 @@ import {
   READ_MAX_LIMIT,
   READ_PATHS,
   WORKFLOW_DEPLOYMENT_CAPABILITY,
-  WORKFLOW_PERMISSIONS,
+  workflowPermissions,
 } from "./constants.js";
 import { parseJsonObject } from "./http.js";
 import {
@@ -516,7 +516,7 @@ export function accessFor(ctx) {
   const deployment = ctx.capabilities?.deployment_capabilities ?? null;
   return {
     role: ctx.access,
-    permissions: Object.fromEntries(WORKFLOW_PERMISSIONS.map(({ field, scope }) => [field, ctx.scopes.includes(scope)])),
+    permissions: workflowPermissions(ctx.scopes),
     permissions_offered: deployment === null ? null : deployment.includes(WORKFLOW_DEPLOYMENT_CAPABILITY),
   };
 }

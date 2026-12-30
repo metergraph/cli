@@ -72,15 +72,14 @@ right before replacing it, which narrows but does not remove that window.
 
 ### Sign in (checkout only)
 
-`login` and `logout` are not in any published package yet. They are designed to keep
-these boundaries:
+Normal login requests Full access on supported deployments. The selected
+workspace and your role determine the permissions shown at consent. They may
+include reading captured prompts and responses, replaying requests, and
+starting paid training or analyses. Use `--role metadata` to limit access.
 
-- **Delegated, Metadata-only grant.** The browser keeps the person's own sign in. The
-  CLI requests exactly `agent:metadata` and refuses a grant with any other scope. It
-  never requests Debug or Replay access and never falls back to them. It copies no
-  browser cookies and does not create an application ingest key; no manual API key is
-  required. The service records the grant as an OAuth connection on its own side,
-  limited to `agent:metadata` and separate from any API or ingest key you manage.
+- **Delegated grant.** The CLI verifies the returned permissions against the
+  workspace and requires the same set on refresh. It never copies browser
+  cookies. Login creates no application ingest key.
 - **One origin, fixed paths.** Every request goes to the origin you chose, on fixed
   paths. OAuth metadata that names any other origin or path is refused, redirects are
   not followed, and every response is size and time bounded.
@@ -129,14 +128,11 @@ these boundaries:
 
 ### Read commands (checkout only)
 
-`status`, `context`, `capabilities`, `usage`, `routes` and `traces` are not in any
-published package yet. They are designed to keep these boundaries:
+Workspace metadata commands follow these boundaries.
 
-- **Existing grant only.** They use the project's saved Metadata grant through the same
-  verified session as `login`: the workspace, deployment profile and `agent:metadata`
-  scope are checked with the service on every run, and content, evidence and replay
-  capabilities must be unavailable. They never open a browser, sign in, request a
-  broader scope or accept a credential from arguments, the environment or stdin.
+- **Existing grant only.** The CLI verifies the workspace, deployment profile
+  and permissions of the saved login or supplied agent key. Metadata commands
+  never request captured content or run a replay, even with Full access.
 - **Fixed GET requests.** Requests go only to fixed paths on the bound origin. A query
   string is built from validated options and is accepted by the transport only on the
   usage and traces paths, with an allowlist of keys per path, so no argument can choose
