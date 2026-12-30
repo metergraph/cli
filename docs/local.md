@@ -111,7 +111,7 @@ a larger map. These are case-level results, not full-agent task metrics.
   Keep related data with consistent trace IDs. Semantic duplicates are not
   detected. Verification checks hashes and partition consistency, not authenticity.
 
-## Train and export a local decision model
+## Train and export a local model
 
 Start with a reviewed binary task such as predicting whether a support request
 is about billing. The only feature source is the last user message. Never put
@@ -180,6 +180,78 @@ Exports include a manifest with SHA-256 hashes, aggregate metrics and a
 loader. Verify provenance before using a model. Checksums detect corruption,
 not malice. The exported adapter requires its pinned base and Python packages.
 Neither recipe deploys a model or changes routing.
+
+### Train and serve short responses
+
+For short extraction tasks, review the captured answers instead of creating
+boolean labels. Use the pinned base and dependencies above. Training uses
+the complete chat and computes loss only on the assistant answer. Allow up
+to 200 training examples, 256 tokens per conversation and 64 generated
+tokens including the end token. Exact matches on held-out answers measure
+agreement with the examples. Include different phrasings, lengths and
+value ranges in your review. A model can match every held-out answer on
+one template and still invent identifiers on new inputs. For extraction,
+check that returned values actually occur in the source.
+
+```sh
+metergraph train response --dataset reviewed --base base --python "$PWD/.training/bin/python" --dry-run
+metergraph train response --dataset reviewed --base base --python "$PWD/.training/bin/python" --approve --out run
+metergraph export run --out bundle
+echo '[[{"role":"system","content":"Extract the order number. Return JSON with key order."},{"role":"user","content":"Shipment for order 420 delayed."}]]' | .training/bin/python -I bundle/predict.py base
+```
+
+### Serve the exported response model
+
+Run this on a machine with the local export, pinned base and dependencies.
+The command checks the bundle and base files and combines the adapter with
+the base weights. Use a new directory with at least 600 MB free. The resulting
+Transformers directory includes the tokenizer and chat template. You can copy
+it to a separate machine and serve it without the CLI, the original base
+directory or a Metergraph connection. Keep the original adapter for rollback.
+
+```sh
+.training/bin/python -I bundle/predict.py --merge base merged
+```
+
+This command accepts local `train response` exports only. A downloaded
+workspace model has its own manifest, base revision and serving instructions.
+
+For a local smoke test, install the serving dependencies once. Start
+the server on loopback. It has no authentication in this example.
+
+```sh
+.training/bin/python -m pip install fastapi==0.119.1 uvicorn==0.58.0 openai==1.109.1
+HF_HUB_OFFLINE=1 .training/bin/transformers serve --force_model ./merged --host 127.0.0.1 --port 18739 --device cpu --dtype float32
+```
+
+In another terminal, use the streaming chat API with the same input as
+above. The client uses a placeholder key and connects only to localhost.
+
+```python
+import json
+import re
+from openai import OpenAI
+
+request = "Shipment for order 420 delayed."
+
+client = OpenAI(base_url="http://127.0.0.1:18739/v1", api_key="local")
+stream = client.chat.completions.create(
+    model="./merged", stream=True, max_tokens=64,
+    messages=[
+        {"role": "system", "content": "Extract the order number. Return JSON with key order."},
+        {"role": "user", "content": request},
+    ],
+)
+answer = "".join(chunk.choices[0].delta.content or "" for chunk in stream if chunk.choices)
+order = json.loads(answer)["order"]
+if str(order) not in re.findall(r"\d+", request):
+    raise ValueError("Review this prediction. The order number is absent from the request.")
+print(order)
+```
+
+Match your training prompts and verify parity before deployment. This
+example is for response adapters only. Decision models need the feature
+extraction or yes/no scoring in their exported predictor.
 
 ### Check your own results
 

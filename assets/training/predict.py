@@ -1,4 +1,4 @@
-"""Standalone inference. Pass a JSON array of request strings on stdin."""
+"""Standalone inference on JSON inputs, or merge a local response adapter for serving."""
 import hashlib
 import json
 import math
@@ -65,11 +65,59 @@ def score(torch, model, inputs):
                      .logits[0, -1, [4607, 10407]].argmax().item()) for ids in inputs]
 
 
-def predict(folder, texts, base=None):
+def prompt_ids(tok, messages):
+    if isinstance(messages, str):
+        messages = [{"role": "user", "content": messages}]
+    if not isinstance(messages, list) or not messages or messages[-1]["role"] != "user":
+        raise ValueError("Provide a user message or a conversation ending with one")
+    ids = tok.apply_chat_template(messages, add_generation_prompt=True)
+    if len(ids) >= 256:
+        raise ValueError("Leave room for a response within 256 tokens")
+    return ids
+
+
+def generate(torch, model, tok, inputs):
+    model.eval()
+    answers = []
+    with torch.inference_mode():
+        for ids in inputs:
+            tokens = torch.tensor([ids])
+            output = model.generate(input_ids=tokens, attention_mask=torch.ones_like(tokens),
+                                    do_sample=False, max_new_tokens=min(64, 256 - len(ids)), pad_token_id=tok.eos_token_id)
+            answers.append(tok.decode(output[0, len(ids):], skip_special_tokens=True))
+    return answers
+
+
+def verified_manifest(folder):
     meta = json.loads((folder / "manifest.json").read_text())
     for name, digest in meta["sha256"].items():
         if Path(name).name != name or hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
             raise ValueError("Invalid export checksum")
+    return meta
+
+
+def load_adapter(folder, base):
+    torch, tok, model = runtime(base)
+    from peft import PeftModel
+    return torch, tok, PeftModel.from_pretrained(model, folder, local_files_only=True)
+
+
+def merge_response(folder, base, destination):
+    if verified_manifest(folder)["kind"] != "response":
+        raise ValueError("Only response models can be merged for chat serving")
+    if destination.exists():
+        raise FileExistsError("Choose a new output directory")
+    _, tok, model = load_adapter(folder, base)
+    merged = model.merge_and_unload(safe_merge=True)
+    destination.mkdir(mode=0o700)
+    merged.save_pretrained(destination, safe_serialization=True)
+    tok.save_pretrained(destination)
+
+
+def predict(folder, texts, base=None):
+    meta = verified_manifest(folder)
+    if meta["kind"] != "response" and not all(isinstance(v, str) for v in texts):
+        raise ValueError("Expected a JSON array of strings")
     if meta["kind"] == "multilabel":
         models = json.loads((folder / "models.json").read_text())
         return [{name: probability(model, indices) >= 0.5 for name, model in models.items()}
@@ -79,18 +127,23 @@ def predict(folder, texts, base=None):
         return [probability(model, features(text)) >= 0.5 for text in texts]
     if not base:
         raise ValueError("Specify the pinned local base model directory")
-    torch, tok, model = runtime(base)
-    from peft import PeftModel
-    model = PeftModel.from_pretrained(model, folder, local_files_only=True)
+    torch, tok, model = load_adapter(folder, base)
+    if meta["kind"] == "response":
+        return generate(torch, model, tok, [prompt_ids(tok, text) for text in texts])
     return score(torch, model, [encode(tok, meta["field"], text) for text in texts])
 
 
 if __name__ == "__main__":
+    folder = Path(__file__).resolve().parent
+    if sys.argv[1:2] == ["--merge"]:
+        if len(sys.argv) != 4:
+            sys.exit("Usage: python -I predict.py --merge BASE NEW_DIRECTORY")
+        merge_response(folder, Path(sys.argv[2]), Path(sys.argv[3]))
+        sys.exit(0)
     if sys.argv[1:] == ["--traces"]:
         records = [json.loads(line) for line in sys.stdin if line.strip()]
         inputs = [next(m["content"] for m in reversed(row["request"]["messages"])
                        if m["role"] == "user").strip() for row in records]
-        folder = Path(__file__).resolve().parent
         meta = json.loads((folder / "manifest.json").read_text())
         if meta["kind"] not in ("classifier", "multilabel"):
             raise ValueError("Use a classifier export for trace inference")
@@ -102,7 +155,7 @@ if __name__ == "__main__":
                                            "content": json.dumps(fields)}, "finish_reason": "stop"}]}}))
         sys.exit(0)
     values = json.load(sys.stdin)
-    if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
-        raise ValueError("Expected a JSON array of strings")
-    print(json.dumps(predict(Path(__file__).resolve().parent, values,
+    if not isinstance(values, list):
+        raise ValueError("Expected a JSON array")
+    print(json.dumps(predict(folder, values,
                              Path(sys.argv[1]) if len(sys.argv) > 1 else None)))
