@@ -5,8 +5,8 @@
 # pointed to when the run started (GITHUB_SHA), because npm provenance records
 # that event commit as the source revision. Both jobs check out exactly that
 # commit. The validate job always runs and produces a checksummed tarball. The
-# publish job runs only when "publish" is true, waits for approval on the
-# protected "npm-release" environment, and refuses to run until a maintainer
+# publish job runs only when "publish" is true, uses the main-only
+# "npm-release" environment, and refuses to run until a maintainer
 # sets the repository variable METERGRAPH_CLI_PUBLISH_ENABLED to "true" after
 # npm trusted publishing is configured. See RELEASING.md.
 
